@@ -2,413 +2,396 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Jerigen;
+use App\Models\Kepiting;
+use App\Models\Nelayan;
+use App\Models\SensorLog;
+use App\Services\FuzzyMamdaniService;
+use App\Services\MqttAlertService;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    /**
-     * Halaman Dashboard Utama: Multi-Device Management & Monitoring
-     */
-    public function index(Request $request)
+    public function index(Request $request, FuzzyMamdaniService $fuzzy)
     {
-        // Proteksi: Jika belum login, harus ke halaman login dulu!
         if (! session('is_logged_in', false)) {
             return redirect()->route('login');
         }
 
-        $userRole = session('user_role', 'teknisi');
-        $allDevices = $this->getDevices();
+        $hasDeviceParam = $request->has('device') && $request->query('device') !== '';
+        $shared = $this->buildSharedContext($request, $hasDeviceParam);
 
-        // Filter perangkat berdasarkan peran (RBAC):
-        // - Nelayan (Farmer): Hanya melihat wadah jerigen/box kepiting binaan akunnya (Unit 01 & Unit 02)
-        // - Teknisi (Admin): Melihat dan mengelola seluruh unit wadah dalam klaster tambak
-        if ($userRole === 'nelayan') {
-            $devices = array_values(array_filter($allDevices, function ($d) {
-                return in_array($d['id'], ['AQ-BOX-A1', 'AQ-BOX-B2']);
-            }));
-        } else {
-            $devices = $allDevices;
+        if (! $hasDeviceParam) {
+            session()->forget('selected_device_id');
+            $shared['selectedDevice'] = null;
+            $shared['selectedModel'] = null;
         }
 
+        $devices = $shared['devices'];
         $totalDevices = count($devices);
         $onlineCount = collect($devices)->where('status', 'online')->count();
         $offlineCount = $totalDevices - $onlineCount;
 
-        // Metrik Ringkasan Klaster Wadah Budidaya
-        $optimalCount = collect($devices)->filter(function ($d) {
-            $val = floatval(str_replace(',', '.', $d['indeks'] ?? 0));
-            return $val >= 70;
-        })->count();
-
+        $optimalCount = collect($devices)->filter(fn ($d) => ($d['indeks'] ?? 0) >= 70)->count();
         $warningCount = $totalDevices - $optimalCount;
 
-        $avgQualityRaw = $totalDevices > 0 ? (collect($devices)->sum(function ($d) {
-            return floatval(str_replace(',', '.', $d['indeks'] ?? 0));
-        }) / $totalDevices) : 0;
+        $avgQualityRaw = $totalDevices > 0
+            ? collect($devices)->avg(fn ($d) => (float) ($d['indeks'] ?? 0))
+            : 0.0;
         $avgQuality = number_format($avgQualityRaw, 1, ',', '.');
 
-        // Cek apakah user sedang membuka detail monitoring perangkat tertentu (?device=CRAB-ESP32-XXX)
-        $selectedDeviceId = $request->query('device');
-        $selectedDevice = null;
+        $selectedDevice = $shared['selectedDevice'];
+        /** @var Jerigen|null $selectedModel */
+        $selectedModel = $shared['selectedModel'];
 
-        if ($selectedDeviceId && $totalDevices > 0) {
-            $selectedDevice = collect($devices)->firstWhere('id', $selectedDeviceId) ?? null;
-            if ($selectedDevice) {
-                session(['selected_device_id' => $selectedDevice['id']]);
-            }
-        } else {
-            session()->forget('selected_device_id');
-        }
-
-        // ===== 1. MENU SIDEBAR (PROGRESSIVE DISCLOSURE SESUAI PILIHAN PERANGKAT & ROLE) =====
-        if (! $selectedDevice) {
-            // BELUM MEMILIH PERANGKAT (Halaman "Perangkat Saya"):
-            // Sidebar HANYA "Perangkat Saya" & "Logout".
-            $menus = [
-                ['label' => 'Perangkat Saya',   'icon' => 'bi-hdd-network',     'url' => route('dashboard'), 'active' => true],
-                ['label' => 'Logout',           'icon' => 'bi-box-arrow-right', 'url' => route('logout'),    'active' => false],
-            ];
-        } else {
-            // SUDAH MEMILIH PERANGKAT (masuk ke monitoring kolam):
-            // Menu bersama (Shared): Dashboard, Riwayat Sensor, Inferensi Fuzzy
-            $menus = [
-                ['label' => 'Perangkat Saya',   'icon' => 'bi-hdd-network',     'url' => route('dashboard'), 'active' => false],
-                ['label' => 'Dashboard',        'icon' => 'bi-speedometer2',   'url' => route('dashboard', ['device' => $selectedDevice['id']]), 'active' => true],
-                ['label' => 'Riwayat Sensor',   'icon' => 'bi-clock-history',  'url' => route('riwayat-sensor'), 'active' => false],
-                ['label' => 'Inferensi Fuzzy',  'icon' => 'bi-diagram-3',      'url' => route('inferensi-fuzzy'), 'active' => false],
-            ];
-        // ===== Menu sidebar =====
-        $menus = $this->getSidebarMenus();
-
-            // Menu khusus Teknisi: Kontrol Aktuator manual
-            if ($userRole === 'teknisi') {
-                $menus[] = ['label' => 'Kontrol Aktuator', 'icon' => 'bi-sliders', 'url' => route('kontrol-aktuator'), 'active' => false];
-            }
-
-            $menus[] = ['label' => 'Logout', 'icon' => 'bi-box-arrow-right', 'url' => route('logout'), 'active' => false];
-        }
-
-        // Data monitoring spesifik (untuk tampilan detail perangkat sesuai mockup)
         $kualitas = [
-            'status' => $selectedDevice['kualitas'] ?? 'BAIK',
-            'indeks' => $selectedDevice['indeks'] ?? 75.5,
+            'status' => 'BAIK',
+            'indeks' => 78.6,
             'sub'    => [
-                ['label' => 'Indeks Kimiawi', 'nilai' => 84],
-                ['label' => 'Indeks Osmotik', 'nilai' => 54],
-                ['label' => 'Indeks Fisik',   'nilai' => 92],
+                ['label' => 'Indeks Kimia (IK)',   'nilai' => 76],
+                ['label' => 'Indeks Osmotik (IO)', 'nilai' => 81],
+                ['label' => 'Indeks Fisik (IF)',   'nilai' => 85],
             ],
         ];
+        $sixParameters = [];
+        $aktuators = [];
+        $telemetriTrend = ['labels' => [], 'datasets' => []];
+        $activeWarning = null;
 
-        // 6 Parameter probe sensor dengan nilai & fuzzifikasi
-        $sixParameters = [
-            [
-                'id'     => 'ph',
-                'label'  => 'pH',
-                'nilai'  => '8,51',
-                'satuan' => '',
-                'fuzzy'  => 'Normal 0,633 • Basa 0,367',
-                'status' => 'normal',
-            ],
-            [
-                'id'     => 'do',
-                'label'  => 'DO',
-                'nilai'  => '5,71',
-                'satuan' => 'mg/L',
-                'fuzzy'  => 'Cukup 1,000',
-                'status' => 'cukup',
-            ],
-            [
-                'id'     => 'salinitas',
-                'label'  => 'Salinitas',
-                'nilai'  => '26,4',
-                'satuan' => 'ppt',
-                'fuzzy'  => 'Optimal 1,000',
-                'status' => 'normal',
-            ],
-            [
-                'id'     => 'suhu',
-                'label'  => 'Suhu',
-                'nilai'  => '32,4',
-                'satuan' => '°C',
-                'fuzzy'  => 'Optimal 0,067 • Panas 0,...',
-                'status' => 'waspada',
-            ],
-            [
-                'id'     => 'kekeruhan',
-                'label'  => 'Kekeruhan',
-                'nilai'  => '34',
-                'satuan' => 'NTU',
-                'fuzzy'  => 'Jernih 0,733',
-                'status' => 'cukup',
-            ],
-            [
-                'id'     => 'level',
-                'label'  => 'Level Air',
-                'nilai'  => '78',
-                'satuan' => '%',
-                'fuzzy'  => 'Normal 1,000',
-                'status' => 'normal',
-            ],
-        ];
+        if ($selectedModel && $selectedDevice) {
+            $log = $selectedModel->latestSensorLog;
+            $inputs = [
+                'ph'        => $log ? (float) $log->nilai_ph : 7.80,
+                'salinitas' => $log ? (float) $log->salinitas_ppt : 26.4,
+                'do'        => $log ? (float) $log->do_mgl : 6.10,
+                'suhu'      => $log ? (float) $log->suhu_c : 32.4,
+                'kekeruhan' => $log ? (float) $log->turbiditas_ntu : 18.0,
+                'level_air' => $log ? (float) $log->level_air : 82.0,
+            ];
 
-        // 4 Status aktuator wadah: Solenoid Valve, Aerator, Dosing Pump, dan Pompa Sirkulasi
-        $aktuators = [
-            [
-                'id'    => 'solenoid-valve',
-                'nama'  => 'Solenoid Valve',
-                'sub'   => 'Regulasi Salinitas Air (Standby)',
-                'state' => 'OFF',
-            ],
-            [
-                'id'    => 'aerator',
-                'nama'  => 'Aerator',
-                'sub'   => 'Sirkulasi Oksigen Terlarut (Aktif)',
-                'state' => 'ON',
-            ],
-            [
-                'id'    => 'dosing-pump',
-                'nama'  => 'Dosing Pump',
-                'sub'   => 'Injeksi Buffer pH Air (Standby)',
-                'state' => 'OFF',
-            ],
-            [
-                'id'    => 'pompa-sirkulasi',
-                'nama'  => 'Pompa Sirkulasi',
-                'sub'   => 'Sirkulasi & Filtrasi Air (Aktif)',
-                'state' => 'ON',
-            ],
-        ];
+            $eval = $fuzzy->evaluate($inputs, $selectedModel->fuzzy_config);
 
-        // Data multi-parameter telemetri 24 jam (7 titik waktu: 00:00, 04:00, 08:00, 12:00, 16:00, 20:00, Sekarang)
-        $telemetriTrend = [
-            'labels'   => ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', 'Sekarang'],
-            'datasets' => [
+            $kualitas = [
+                'status' => strtoupper($eval['status']),
+                'indeks' => $eval['skor'],
+                'sub'    => [
+                    ['label' => 'Indeks Kimia (IK)',   'nilai' => round($eval['ik'])],
+                    ['label' => 'Indeks Osmotik (IO)', 'nilai' => round($eval['io'])],
+                    ['label' => 'Indeks Fisik (IF)',   'nilai' => round($eval['if_fisik'])],
+                ],
+            ];
+
+            $selectedDevice['indeks'] = $eval['skor'];
+            $selectedDevice['kualitas'] = strtoupper($eval['status']);
+
+            $sixParameters = [
+                ['id' => 'ph',        'label' => 'pH',        'nilai' => number_format($inputs['ph'], 2, ',', '.'),        'satuan' => '',     'fuzzy' => $eval['fuzz_summary']['ph']],
+                ['id' => 'do',        'label' => 'DO',        'nilai' => number_format($inputs['do'], 2, ',', '.'),        'satuan' => 'mg/L', 'fuzzy' => $eval['fuzz_summary']['do']],
+                ['id' => 'salinitas', 'label' => 'Salinitas', 'nilai' => number_format($inputs['salinitas'], 1, ',', '.'), 'satuan' => 'ppt',  'fuzzy' => $eval['fuzz_summary']['salinitas']],
+                ['id' => 'suhu',      'label' => 'Suhu',      'nilai' => number_format($inputs['suhu'], 1, ',', '.'),      'satuan' => '°C',   'fuzzy' => $eval['fuzz_summary']['suhu']],
+                ['id' => 'kekeruhan', 'label' => 'Kekeruhan', 'nilai' => number_format($inputs['kekeruhan'], 0, ',', '.'), 'satuan' => 'NTU',  'fuzzy' => $eval['fuzz_summary']['kekeruhan']],
+                ['id' => 'level',     'label' => 'Level Air', 'nilai' => number_format($inputs['level_air'], 0, ',', '.'), 'satuan' => '%',    'fuzzy' => $eval['fuzz_summary']['level_air']],
+            ];
+
+            $actStates = $selectedModel->actuator_states ?: [];
+            $aktuators = [
                 [
-                    'id'          => 'ph',
-                    'label'       => 'pH (8,48)',
-                    'data'        => [6.2, 6.4, 6.4, 6.5, 6.6, 6.1, 6.3],
-                    'borderColor' => '#10b981',
-                    'color'       => '#10b981',
+                    'id'    => 'solenoid-valve',
+                    'nama'  => 'Solenoid Valve',
+                    'sub'   => ($actStates['solenoid_valve']['aktif'] ?? false)
+                        ? 'Regulasi Salinitas & Air Masuk (Aktif)'
+                        : 'Regulasi Salinitas & Air Masuk (Standby)',
+                    'state' => ($actStates['solenoid_valve']['aktif'] ?? false) ? 'ON' : 'OFF',
                 ],
                 [
-                    'id'          => 'do',
-                    'label'       => 'DO (5,40 mg/L)',
-                    'data'        => [6.9, 7.3, 7.5, 7.4, 7.3, 7.6, 7.7],
-                    'borderColor' => '#0284c7',
-                    'color'       => '#0284c7',
+                    'id'    => 'aerator',
+                    'nama'  => 'Aerator',
+                    'sub'   => ($actStates['aerator']['aktif'] ?? true)
+                        ? 'Injeksi Oksigen Terlarut 12V (Aktif)'
+                        : 'Injeksi Oksigen Terlarut 12V (Standby)',
+                    'state' => ($actStates['aerator']['aktif'] ?? true) ? 'ON' : 'OFF',
                 ],
                 [
-                    'id'          => 'salinitas',
-                    'label'       => 'Salinitas (26,4 ppt)',
-                    'data'        => [7.5, 7.4, 7.3, 7.2, 7.1, 7.3, 7.6],
-                    'borderColor' => '#8b5cf6',
-                    'color'       => '#8b5cf6',
+                    'id'    => 'dosing-pump',
+                    'nama'  => 'Dosing Pump',
+                    'sub'   => ($actStates['dosing_pump']['aktif'] ?? false)
+                        ? 'Injeksi Buffer pH 2 ml/siklus (Aktif)'
+                        : 'Injeksi Buffer pH 2 ml/siklus (Aturan A5)',
+                    'state' => ($actStates['dosing_pump']['aktif'] ?? false) ? 'ON' : 'OFF',
                 ],
                 [
-                    'id'          => 'suhu',
-                    'label'       => 'Suhu (32,4 °C)',
-                    'data'        => [7.7, 7.8, 7.7, 7.5, 8.4, 7.2, 8.2],
-                    'borderColor' => '#f97316',
-                    'color'       => '#f97316',
+                    'id'    => 'pompa-sirkulasi',
+                    'nama'  => 'Pompa Sirkulasi',
+                    'sub'   => ($actStates['pompa_sirkulasi']['aktif'] ?? true)
+                        ? 'Resirkulasi & Homogenisasi 20L (Aktif)'
+                        : 'Resirkulasi & Homogenisasi 20L (Standby)',
+                    'state' => ($actStates['pompa_sirkulasi']['aktif'] ?? true) ? 'ON' : 'OFF',
                 ],
-            ],
-        ];
+            ];
 
-        return view('dashboard', compact(
-            'userRole', 'menus', 'devices', 'totalDevices', 'onlineCount', 'offlineCount',
-            'optimalCount', 'warningCount', 'avgQuality',
-            'selectedDevice', 'kualitas', 'sixParameters', 'aktuators', 'telemetriTrend'
-        ));
-    }
-
-    /**
-     * Tambah Perangkat Baru (Hanya Teknisi / Admin)
-     */
-    public function storeDevice(Request $request)
-    {
-        if (session('user_role', 'teknisi') === 'nelayan') {
-            return redirect()->back()->with('pesan_warning', 'Akses ditolak: Nelayan tidak memiliki izin untuk mendaftarkan perangkat baru.');
-        }
-
-        $request->validate([
-            'nama' => 'required|string|max:100',
-        ]);
-
-        $devices = $this->getDevices();
-        $nextNum = count($devices) + 1;
-        $randomCode = strtoupper(substr(md5(uniqid()), 0, 4));
-
-        $newDevice = [
-            'id'        => 'AQ-BOX-' . chr(64 + min($nextNum, 26)) . $nextNum,
-            'token'     => 'CRAB-TOKEN-' . $randomCode,
-            'nama'      => $request->input('nama'),
-            'lokasi'    => $request->input('lokasi') ?: 'Tambak Utama',
-            'petambak'  => 'Pak Robi (Petambak Binaan)',
-            'status'    => 'online',
-            'last_seen' => 'Baru saja',
-            'kualitas'  => 'BAIK',
-            'indeks'    => 78.5,
-            'ph'        => '8,20',
-            'suhu'      => '29,0 °C',
-            'suhu_raw'  => '29,0',
-            'do'        => '5,80',
-            'salinitas' => '25,5 ppt',
-            'sal_raw'   => '25,5',
-        ];
-
-        // Tambahkan ke urutan paling atas
-        array_unshift($devices, $newDevice);
-        session(['devices' => $devices, 'has_device' => true]);
-
-        return redirect()->route('dashboard')->with('pesan_sukses', "Wadah {$newDevice['nama']} ({$newDevice['id']}) berhasil ditambahkan! Salin API Key untuk menghubungkan node telemetri.");
-    }
-
-    /**
-     * Edit / Perbarui Informasi Perangkat (Hanya Teknisi / Admin)
-     */
-    public function updateDevice(Request $request, $id)
-    {
-        if (session('user_role', 'teknisi') === 'nelayan') {
-            return redirect()->back()->with('pesan_warning', 'Akses ditolak: Nelayan tidak memiliki izin untuk mengubah data perangkat.');
-        }
-
-        $request->validate([
-            'nama' => 'required|string|max:100',
-        ]);
-
-        $devices = $this->getDevices();
-
-        foreach ($devices as &$device) {
-            if ($device['id'] === $id) {
-                $device['nama'] = $request->input('nama');
-                if ($request->filled('lokasi')) {
-                    $device['lokasi'] = $request->input('lokasi');
-                }
-                break;
+            // Peringatan kontekstual dinamis sesuai kondisi sensor terkini
+            if ($inputs['suhu'] > 32.0) {
+                $activeWarning = [
+                    'judul' => "Peringatan Suhu Permukaan {$selectedDevice['nama']}: " . number_format($inputs['suhu'], 1, ',', '.') . "°C",
+                    'pesan' => 'Suhu melewati ambang batas optimal (31,0°C). Aerator dan Pompa Sirkulasi dipicu otomatis oleh sistem inferensi fuzzy (Aturan A8) untuk mengimbangi penurunan kelarutan oksigen.',
+                ];
+            } elseif ($inputs['do'] < 5.0) {
+                $activeWarning = [
+                    'judul' => "Peringatan Oksigen Terlarut {$selectedDevice['nama']}: " . number_format($inputs['do'], 2, ',', '.') . " mg/L",
+                    'pesan' => 'Kadar DO berada di bawah ambang optimal 5,0 mg/L. Relay Aerator 12V diaktifkan berkelanjutan oleh mesin inferensi fuzzy (Aturan A6/A7).',
+                ];
+            } elseif ($inputs['ph'] > 8.5 || $inputs['ph'] < 7.0) {
+                $activeWarning = [
+                    'judul' => "Peringatan Derajat Keasaman (pH) {$selectedDevice['nama']}: " . number_format($inputs['ph'], 2, ',', '.'),
+                    'pesan' => 'Nilai pH keluar dari rentang optimal Scylla serrata (7,5–8,5). Sistem mengevaluasi koreksi pH terkendali dengan penguncian salinitas (Aturan A3/A4/A5).',
+                ];
             }
+
+            // Ambil 8 titik tren 24 jam terakhir dari database
+            $historyLogs = SensorLog::where('jerigen_id', $selectedModel->id)
+                ->orderByDesc('recorded_at')
+                ->limit(13)
+                ->get()
+                ->reverse()
+                ->values();
+
+            $labels = $historyLogs->map(function ($row, $idx) use ($historyLogs) {
+                return $idx === $historyLogs->count() - 1 ? 'Sekarang' : $row->recorded_at->format('H:i');
+            })->all();
+
+            $telemetriTrend = [
+                'labels'   => $labels,
+                'datasets' => [
+                    [
+                        'id'          => 'ph',
+                        'label'       => 'pH (' . number_format($inputs['ph'], 2, ',', '.') . ')',
+                        'data'        => $historyLogs->map(fn ($r) => round((float) $r->nilai_ph, 2))->all(),
+                        'borderColor' => '#00b884',
+                    ],
+                    [
+                        'id'          => 'do',
+                        'label'       => 'DO (' . number_format($inputs['do'], 2, ',', '.') . ' mg/L)',
+                        'data'        => $historyLogs->map(fn ($r) => round((float) $r->do_mgl, 2))->all(),
+                        'borderColor' => '#007fbe',
+                    ],
+                    [
+                        'id'          => 'salinitas',
+                        'label'       => 'Salinitas (' . number_format($inputs['salinitas'], 1, ',', '.') . ' ppt)',
+                        'data'        => $historyLogs->map(fn ($r) => round((float) $r->salinitas_ppt, 1))->all(),
+                        'borderColor' => '#8b5cf6',
+                    ],
+                    [
+                        'id'          => 'suhu',
+                        'label'       => 'Suhu (' . number_format($inputs['suhu'], 1, ',', '.') . ' °C)',
+                        'data'        => $historyLogs->map(fn ($r) => round((float) $r->suhu_c, 1))->all(),
+                        'borderColor' => '#f97316',
+                    ],
+                    [
+                        'id'          => 'kekeruhan',
+                        'label'       => 'Kekeruhan (' . number_format($inputs['kekeruhan'], 0, ',', '.') . ' NTU)',
+                        'data'        => $historyLogs->map(fn ($r) => round((float) $r->turbiditas_ntu, 0))->all(),
+                        'borderColor' => '#d49400',
+                    ],
+                    [
+                        'id'          => 'level',
+                        'label'       => 'Level Air (' . number_format($inputs['level_air'], 0, ',', '.') . '%)',
+                        'data'        => $historyLogs->map(fn ($r) => round((float) $r->level_air, 0))->all(),
+                        'borderColor' => '#00a7c5',
+                    ],
+                ],
+            ];
         }
 
-        session(['devices' => $devices]);
+        return view('dashboard', array_merge($shared, compact(
+            'totalDevices', 'onlineCount', 'offlineCount',
+            'optimalCount', 'warningCount', 'avgQuality',
+            'kualitas', 'sixParameters', 'aktuators', 'telemetriTrend', 'activeWarning'
+        )));
+    }
+
+    public function storeDevice(Request $request, FuzzyMamdaniService $fuzzy)
+    {
+        if (! $this->isTeknisi()) {
+            return redirect()->back()->with('pesan_warning', 'Akses ditolak: Hanya Teknisi/Admin yang dapat mendaftarkan node wadah baru.');
+        }
+
+        $request->validate([
+            'nama'   => 'required|string|max:120',
+            'lokasi' => 'nullable|string|max:150',
+        ]);
+
+        $nextNum = ((int) Jerigen::max('nomor_unit')) + 1;
+        $letter = chr(64 + min($nextNum, 26));
+        $kodeUnit = "AQ-BOX-{$letter}{$nextNum}";
+        $token = 'CRAB-TOKEN-' . strtoupper(substr(md5(uniqid((string) $nextNum, true)), 0, 4));
+
+        $nelayan = Nelayan::first();
+        $defaultSets = [];
+        foreach (FuzzyMamdaniService::defaultInputConfig() as $k => $m) {
+            $defaultSets[$k] = $m['sets'];
+        }
+
+        $templateJerigen = Jerigen::first();
+
+        $jerigen = Jerigen::create([
+            'kode_unit'          => $kodeUnit,
+            'nomor_unit'         => $nextNum,
+            'nama'               => $request->input('nama'),
+            'tipe'               => 'Bioreaktor Mini 20L',
+            'lokasi'             => $request->input('lokasi') ?: 'Sektor Utama — Rak Bioreaktor',
+            'kapasitas'          => 20,
+            'status_aktif'       => true,
+            'status_koneksi'     => 'online',
+            'api_token'          => $token,
+            'rssi'               => -67,
+            'uptime_detik'       => 3600,
+            'firmware_version'   => 'v2.4.1-esp32',
+            'mode_kontrol'       => 'auto',
+            'interval_akuisisi'  => 300,
+            'interval_heartbeat' => 60,
+            'fuzzy_config'       => $defaultSets,
+            'kalibrasi_config'   => $templateJerigen?->kalibrasi_config,
+            'actuator_states'    => $templateJerigen?->actuator_states,
+            'last_seen_at'       => now(),
+            'nelayan_id'         => $nelayan?->id,
+        ]);
+
+        Kepiting::create([
+            'jerigen_id'    => $jerigen->id,
+            'spesies'       => 'Scylla serrata',
+            'tanggal_masuk' => now()->toDateString(),
+            'berat_awal'    => 180.0,
+            'status'        => 'aktif',
+        ]);
+
+        $sample = ['ph' => 7.95, 'salinitas' => 26.8, 'do' => 6.20, 'suhu' => 29.2, 'kekeruhan' => 16.0, 'level_air' => 80.0];
+        $res = $fuzzy->evaluate($sample);
+
+        SensorLog::create([
+            'jerigen_id'     => $jerigen->id,
+            'recorded_at'    => now(),
+            'nilai_ph'       => $sample['ph'],
+            'salinitas_ppt'  => $sample['salinitas'],
+            'suhu_c'         => $sample['suhu'],
+            'do_mgl'         => $sample['do'],
+            'turbiditas_ntu' => $sample['kekeruhan'],
+            'level_air'      => $sample['level_air'],
+            'rssi'           => -67,
+            'ik'             => $res['ik'],
+            'io'             => $res['io'],
+            'if_fisik'       => $res['if_fisik'],
+            'skor_fuzzy'     => $res['skor'],
+            'status_fuzzy'   => $res['status'],
+            'aturan_aktif'   => array_map(fn ($r) => $r['id'], $res['active_rules']),
+            'aksi_ringkas'   => $res['aksi_ringkas'],
+        ]);
+
+        return redirect()->route('dashboard')->with('pesan_sukses', "Wadah {$jerigen->nama} ({$jerigen->kode_unit}) berhasil didaftarkan! API Token: {$token}");
+    }
+
+    public function updateDevice(Request $request, string $id)
+    {
+        if (! $this->isTeknisi()) {
+            return redirect()->back()->with('pesan_warning', 'Akses ditolak: Hanya Teknisi/Admin yang dapat mengubah informasi wadah.');
+        }
+
+        $request->validate([
+            'nama'   => 'required|string|max:120',
+            'lokasi' => 'nullable|string|max:150',
+        ]);
+
+        $jerigen = Jerigen::where('kode_unit', $id)->firstOrFail();
+        $jerigen->update([
+            'nama'   => $request->input('nama'),
+            'lokasi' => $request->input('lokasi') ?: $jerigen->lokasi,
+        ]);
 
         return redirect()->back()->with('pesan_sukses', "Informasi wadah {$id} berhasil diperbarui.");
     }
 
-    /**
-     * Hapus Perangkat (Hanya Teknisi / Admin)
-     */
-    public function destroyDevice($id)
+    public function destroyDevice(string $id)
     {
-        if (session('user_role', 'teknisi') === 'nelayan') {
-            return redirect()->back()->with('pesan_warning', 'Akses ditolak: Nelayan tidak memiliki izin untuk menghapus perangkat.');
+        if (! $this->isTeknisi()) {
+            return redirect()->back()->with('pesan_warning', 'Akses ditolak: Hanya Teknisi/Admin yang dapat menghapus wadah.');
         }
 
-        $devices = $this->getDevices();
-        $devices = array_values(array_filter($devices, fn ($d) => $d['id'] !== $id));
+        $jerigen = Jerigen::where('kode_unit', $id)->firstOrFail();
+        $jerigen->delete();
 
-        session([
-            'devices'    => $devices,
-            'has_device' => count($devices) > 0,
-        ]);
-
-        return redirect()->route('dashboard')->with('pesan_sukses', "Wadah {$id} telah dihapus.");
+        return redirect()->route('dashboard')->with('pesan_sukses', "Wadah {$id} telah dihapus dari sistem.");
     }
 
     /**
-     * Ambil data perangkat dari sesi (default awal: 4 wadah budidaya sesuai sistem binaan teknisi tambak)
+     * Endpoint simulasi telemetri MQTT crab/{unit}/telemetry + crab/{unit}/fuzzy.
      */
-    private function getDevices(): array
+    public function simulateTelemetry(Request $request, string $kodeUnit, FuzzyMamdaniService $fuzzy, MqttAlertService $mqtt)
     {
-        if (! session()->has('devices') || count(session('devices')) < 4) {
-            $defaultDevices = [
-                [
-                    'id'        => 'AQ-BOX-A1',
-                    'token'     => 'CRAB-TOKEN-8F2A',
-                    'nama'      => 'Unit 01 — Apartemen Kepiting Soka A1',
-                    'tipe'      => 'Apartemen Box Vertikal',
-                    'lokasi'    => 'Sektor Utara Tambak A1',
-                    'petambak'  => 'Pak Robi (Petambak Binaan)',
-                    'populasi'  => '850 ekor',
-                    'rssi'      => '-68 dBm',
-                    'baterai'   => '94%',
-                    'status'    => 'online',
-                    'last_seen' => '10 detik lalu',
-                    'kualitas'  => 'BAIK',
-                    'indeks'    => 75.5,
-                    'ph'        => '8,51',
-                    'suhu'      => '32,4 °C',
-                    'suhu_raw'  => '32,4',
-                    'do'        => '5,71',
-                    'salinitas' => '26,4 ppt',
-                    'sal_raw'   => '26,4',
-                ],
-                [
-                    'id'        => 'AQ-BOX-B2',
-                    'token'     => 'CRAB-TOKEN-3C9D',
-                    'nama'      => 'Unit 02 — Kolam Pembesaran B2',
-                    'tipe'      => 'Apartemen Box Vertikal',
-                    'lokasi'    => 'Sektor Barat Tambak B',
-                    'petambak'  => 'Pak Robi (Petambak Binaan)',
-                    'populasi'  => '620 ekor',
-                    'rssi'      => '-72 dBm',
-                    'baterai'   => '88%',
-                    'status'    => 'online',
-                    'last_seen' => '30 detik lalu',
-                    'kualitas'  => 'SANGAT BAIK',
-                    'indeks'    => 82.0,
-                    'ph'        => '8,40',
-                    'suhu'      => '28,8 °C',
-                    'suhu_raw'  => '28,8',
-                    'do'        => '6,10',
-                    'salinitas' => '26,5 ppt',
-                    'sal_raw'   => '26,5',
-                ],
-                [
-                    'id'        => 'AQ-BOX-C1',
-                    'token'     => 'CRAB-TOKEN-7E1B',
-                    'nama'      => 'Unit 03 — Kolam Karantina & Aklimatisasi C1',
-                    'tipe'      => 'Apartemen Box Vertikal',
-                    'lokasi'    => 'Bangsal Riset & Karantina',
-                    'petambak'  => 'Pak Budi Hartono',
-                    'populasi'  => '120 ekor',
-                    'rssi'      => '-79 dBm',
-                    'baterai'   => '76%',
-                    'status'    => 'online',
-                    'last_seen' => '1 menit lalu',
-                    'kualitas'  => 'CUKUP',
-                    'indeks'    => 68.5,
-                    'ph'        => '7,45',
-                    'suhu'      => '33,2 °C',
-                    'suhu_raw'  => '33,2',
-                    'do'        => '4,30',
-                    'salinitas' => '22,4 ppt',
-                    'sal_raw'   => '22,4',
-                ],
-                [
-                    'id'        => 'AQ-BOX-D4',
-                    'token'     => 'CRAB-TOKEN-5A8F',
-                    'nama'      => 'Unit 04 — Wadah Jerigen Adaptasi D4',
-                    'tipe'      => 'Wadah Jerigen 20L',
-                    'lokasi'    => 'Sektor Selatan Tambak D',
-                    'petambak'  => 'Kelompok Tambak Sido Makmur',
-                    'populasi'  => '45 ekor',
-                    'rssi'      => '-82 dBm',
-                    'baterai'   => '65%',
-                    'status'    => 'online',
-                    'last_seen' => '3 menit lalu',
-                    'kualitas'  => 'WASPADA',
-                    'indeks'    => 54.2,
-                    'ph'        => '7,20',
-                    'suhu'      => '34,0 °C',
-                    'suhu_raw'  => '34,0',
-                    'do'        => '3,90',
-                    'salinitas' => '21,0 ppt',
-                    'sal_raw'   => '21,0',
-                ],
-            ];
-            session(['devices' => $defaultDevices, 'has_device' => true]);
-            return $defaultDevices;
+        if (! session('is_logged_in', false)) {
+            return redirect()->route('login');
         }
 
-        return session('devices', []);
+        $jerigen = Jerigen::where('kode_unit', $kodeUnit)->firstOrFail();
+
+        $validated = $request->validate([
+            'ph'        => 'required|numeric|between:5,11',
+            'salinitas' => 'required|numeric|between:0,40',
+            'do'        => 'required|numeric|between:0,12',
+            'suhu'      => 'required|numeric|between:20,40',
+            'kekeruhan' => 'required|numeric|between:0,300',
+            'level_air' => 'required|numeric|between:0,100',
+        ]);
+
+        $prevLog = $jerigen->latestSensorLog;
+        $doSets = $jerigen->fuzzy_config['do'] ?? FuzzyMamdaniService::defaultInputConfig()['do']['sets'];
+        $prevLowDo = $prevLog !== null && $fuzzy->trapmf((float) $prevLog->do_mgl, $doSets['Rendah']) > 0.8;
+
+        $res = $fuzzy->evaluate($validated, $jerigen->fuzzy_config, $prevLowDo);
+        $ruleCodes = array_values(array_map(fn ($r) => $r['id'], $res['active_rules']));
+
+        SensorLog::create([
+            'jerigen_id'     => $jerigen->id,
+            'recorded_at'    => now(),
+            'nilai_ph'       => $validated['ph'],
+            'salinitas_ppt'  => $validated['salinitas'],
+            'suhu_c'         => $validated['suhu'],
+            'do_mgl'         => $validated['do'],
+            'turbiditas_ntu' => $validated['kekeruhan'],
+            'level_air'      => $validated['level_air'],
+            'rssi'           => $jerigen->rssi ?? -68,
+            'ik'             => $res['ik'],
+            'io'             => $res['io'],
+            'if_fisik'       => $res['if_fisik'],
+            'skor_fuzzy'     => $res['skor'],
+            'status_fuzzy'   => $res['status'],
+            'aturan_aktif'   => $ruleCodes,
+            'aksi_ringkas'   => $res['aksi_ringkas'],
+        ]);
+
+        if ($jerigen->mode_kontrol === 'auto') {
+            $actStates = $jerigen->actuator_states ?: [];
+            foreach ($res['actuators'] as $k => $st) {
+                $actStates[$k]['aktif'] = $st['aktif'];
+                $actStates[$k]['siklus'] = $st['siklus'];
+                $actStates[$k]['konfirmasi'] = 'Dikonfirmasi ESP32: ' . ($st['aktif'] ? 'AKTIF' : 'STANDBY') . ' (Baru saja)';
+            }
+            $jerigen->actuator_states = $actStates;
+        }
+        $jerigen->status_koneksi = 'online';
+        $jerigen->last_seen_at = now();
+        $jerigen->save();
+
+        $mqtt->publishMqtt($jerigen, 'telemetry', array_merge($validated, ['rssi' => $jerigen->rssi, 'ts' => now()->timestamp]), 1, 'subscribe');
+        $mqtt->publishMqtt($jerigen, 'fuzzy', [
+            'ik'           => $res['ik'],
+            'io'           => $res['io'],
+            'if'           => $res['if_fisik'],
+            'skor'         => $res['skor'],
+            'status'       => $res['status'],
+            'aturan_aktif' => $ruleCodes,
+        ], 1, 'subscribe');
+
+        $mqtt->evaluateAndDispatchWaterAlert($jerigen, $res);
+
+        return redirect()->back()->with('pesan_sukses', "Telemetri {$kodeUnit} diperbarui! Skor Centroid z* = " . number_format($res['skor'], 1, ',', '.') . " ({$res['status']}) · {$res['aksi_ringkas']}");
     }
 }

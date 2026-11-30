@@ -6405,11 +6405,16 @@ h1, h2, h3, p { margin: 0; }
     }
 }
 
-/* 2. Layar HP / Smartphone (< 768px): Kartu Selalu Aktif, Tabel Selalu Sembunyi */
+/* 2. Layar HP / Smartphone (< 768px): Kartu Aktif Khusus pada Tabel Riwayat yang Memiliki Kartu */
 @media (max-width: 767px) {
-    .card-table .table-wrap,
-    .table-wrap {
+    .card-table:has(.sensor-cards-container) > .table-wrap {
         display: none !important;
+    }
+    .table-wrap {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        width: 100%;
     }
     .card-table .sensor-cards-container,
     .sensor-cards-container {

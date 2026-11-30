@@ -1,99 +1,20 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard')
-
-@php
-    $statusLabel = ['normal' => 'NORMAL', 'cukup' => 'CUKUP', 'waspada' => 'WASPADA', 'kritis' => 'KRITIS'];
-    $keliling = 2 * M_PI * 100;
-    $isi = $keliling * ($kualitas['indeks'] / 100);
-@endphp
+@section('title', $selectedDevice ? 'Dashboard Wadah' : 'Manajemen Perangkat Wadah')
 
 @section('content')
 
-{{-- =========================================================================
-     1. HEADER UTAMA DASHBOARD
-     ========================================================================= --}}
-<header class="page-head">
-    @if ($selectedDevice)
-        <div class="wadah-detail-breadcrumb">
-            <a href="{{ route('dashboard') }}" class="wdb-link">Perangkat Saya</a>
-            <i class="bi bi-chevron-right wdb-sep"></i>
-            <span class="wdb-device">{{ Str::limit($selectedDevice['nama'], 26) }}</span>
-            <i class="bi bi-chevron-right wdb-sep"></i>
-            <span class="wdb-current">Dashboard Wadah</span>
-        </div>
-        <div class="page-head-bar wadah-head-bar">
-            <div class="header-wadah-title-wrap">
-                <h1 class="wadah-title-detail">
-                    Dashboard Wadah &mdash; {{ $selectedDevice['nama'] }}
-                    <span class="badge-role-pill">{{ ($userRole ?? session('user_role', 'teknisi')) === 'teknisi' ? 'TEKNISI' : 'NELAYAN' }}</span>
-                    <span class="combined-telemetry-pill">
-                        <span class="ctp-item"><i class="bi bi-wifi"></i> {{ $selectedDevice['rssi'] ?? '-68 dBm' }}</span>
-                        <span class="ctp-sep">&bull;</span>
-                        <span class="ctp-item"><i class="bi bi-battery-charging"></i> {{ $selectedDevice['baterai'] ?? '94%' }}</span>
-                    </span>
-                </h1>
-                <p class="wadah-subtitle-detail">Pemantauan telemetri real-time 6 parameter dan status kesehatan kepiting pada {{ $selectedDevice['nama'] }}.</p>
-            </div>
-            <div class="wadah-head-actions">
-                <a href="{{ route('notifikasi-wadah') }}" class="btn-notif-bell" title="Notifikasi Wadah (2 Baru)">
-                    <i class="bi bi-bell"></i>
-                    <span class="notif-badge-dot">2</span>
-                </a>
-                <div class="header-device-selector-pill">
-                    <i class="bi bi-stack hdsp-icon"></i>
-                    <span class="hdsp-name">{{ $selectedDevice['nama'] }}</span>
-                    <span class="hdsp-badge">BAIK</span>
-                    <i class="bi bi-chevron-down hdsp-chevron"></i>
-                    <select class="hdsp-select" onchange="window.location.href='{{ route('dashboard') }}?device=' + this.value" title="Ganti Wadah">
-                        @foreach ($devices as $dev)
-                            <option value="{{ $dev['id'] }}" {{ $dev['id'] === $selectedDevice['id'] ? 'selected' : '' }}>
-                                {{ $dev['nama'] }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-        </div>
-    @else
-        <div class="wadah-breadcrumb">Perangkat Saya</div>
-        <div class="page-head-bar wadah-head-bar">
-            <div>
-                <h1 class="wadah-main-title">
-                    @if (($userRole ?? session('user_role', 'teknisi')) === 'teknisi')
-                        Manajemen Perangkat Wadah
-                        <span class="badge-role-pill">TEKNISI</span>
-                    @else
-                        Perangkat Saya
-                        <span class="badge-role-pill">NELAYAN</span>
-                    @endif
-                </h1>
-                <p>
-                    @if (($userRole ?? session('user_role', 'teknisi')) === 'teknisi')
-                        Daftar seluruh unit jerigen dan wadah budidaya tambak. Dukungan multi-wadah dan pendaftaran node baru.
-                    @else
-                        Daftar wadah jerigen 20 liter dan apartemen box kepiting binaan Anda. Pilih wadah untuk mulai memantau.
-                    @endif
-                </p>
-            </div>
-            <div class="wadah-head-actions">
-                <button type="button" class="btn-notif-bell" title="Notifikasi Alert (2 Unread)">
-                    <i class="bi bi-bell"></i>
-                    <span class="notif-badge-dot">2</span>
-                </button>
-                <span class="pill-counter-box">
-                    {{ $totalDevices }} Wadah Terdaftar
-                </span>
-            </div>
-        </div>
-    @endif
-</header>
-
-
-{{-- =========================================================================
-     2. JIKA SEDANG MEMBUKA DETAIL MONITORING SATU PERANGKAT (?device=...)
-     ========================================================================= --}}
 @if ($selectedDevice)
+    {{-- =========================================================================
+         MODE DETAIL WADAH (SESUAI FIGMA FRAME: dashboard 1:456)
+         ========================================================================= --}}
+    @include('partials.wadah-page-header', [
+        'breadcrumbCurrent' => 'Dashboard Wadah',
+        'pageTitle'         => 'Dashboard Wadah',
+        'pageSubtitle'      => "Pemantauan telemetri real-time 6 parameter dan status kesehatan kepiting pada {$selectedDevice['nama']}.",
+        'switchRoute'       => 'dashboard',
+    ])
+
     {{-- A. Sub-Header Kartu Wadah --}}
     <section class="device-subcard-header">
         <div class="dsh-left">
@@ -103,15 +24,16 @@
             <div class="dsh-title-group">
                 <div class="dsh-top-meta">
                     <span class="wadah-id-chip">{{ $selectedDevice['id'] }}</span>
-                    <span class="dsh-type-text">&bull; {{ $selectedDevice['tipe'] ?? 'Apartemen Box Vertikal' }}</span>
+                    <span class="dsh-type-text">&bull; {{ $selectedDevice['tipe'] ?? 'Bioreaktor Mini 20L' }}</span>
                 </div>
                 <h2 class="dsh-main-title">Dashboard {{ $selectedDevice['nama'] }}</h2>
                 <div class="dsh-meta-row">
                     <span class="dsh-meta-item"><i class="bi bi-geo-alt"></i> {{ $selectedDevice['lokasi'] }}</span>
                     <span class="dsh-meta-sep">&bull;</span>
-                    <span class="dsh-meta-item">Petambak: <strong>{{ $selectedDevice['petambak'] ?? 'Pak Robi (Petambak Binaan)' }}</strong></span>
-                    <span class="dsh-meta-sep">&bull;</span>
-                    <span class="dsh-meta-item">Populasi: <strong>{{ $selectedDevice['populasi'] ?? '850 ekor' }}</strong></span>
+                    <span class="dsh-meta-item">Petambak: <strong>{{ $selectedDevice['petambak'] }}</strong></span>
+                </div>
+                <div class="dsh-meta-row" style="margin-top:4px;">
+                    <span class="dsh-meta-item">Populasi: <strong>{{ $selectedDevice['populasi'] }}</strong></span>
                 </div>
             </div>
         </div>
@@ -119,6 +41,9 @@
         <div class="dsh-right">
             <div class="dsh-tabs">
                 <button type="button" class="dsh-tab active">Telemetri Real-Time</button>
+                <button type="button" class="dsh-tab btn-trigger-simulasi" title="Uji / Simulasikan Input Sensor Baru">
+                    <i class="bi bi-sliders2"></i> Simulasi Sensor
+                </button>
                 <button type="button" class="dsh-tab btn-trigger-info-node"
                         data-id="{{ $selectedDevice['id'] }}"
                         data-nama="{{ $selectedDevice['nama'] }}"
@@ -129,30 +54,34 @@
                     Informasi Perangkat
                 </button>
             </div>
-            <span class="wadah-status-pill online"><i class="dot"></i> ONLINE</span>
+            <span class="wadah-status-pill {{ $selectedDevice['status'] === 'online' ? 'online' : 'offline' }}">
+                <i class="dot"></i> {{ strtoupper($selectedDevice['status']) }}
+            </span>
         </div>
     </section>
 
-    {{-- B. Banner Peringatan Kritis Suhu --}}
-    <section class="alert-banner-amber">
-        <div class="aba-left">
-            <div class="aba-icon"><i class="bi bi-shield-exclamation"></i></div>
-            <div class="aba-content">
-                <strong>Peringatan Suhu Permukaan {{ $selectedDevice['nama'] }}: 32,4°C</strong>
-                <p>Suhu melewati ambang batas optimal (31,0°C). Mist Cooler dipicu otomatis oleh sistem inferensi fuzzy.</p>
+    {{-- B. Banner Peringatan Kontekstual (Aturan A8 / DO / pH) --}}
+    @if ($activeWarning)
+        <section class="alert-banner-amber">
+            <div class="aba-left">
+                <div class="aba-icon"><i class="bi bi-shield-exclamation"></i></div>
+                <div class="aba-content">
+                    <strong>{{ $activeWarning['judul'] }}</strong>
+                    <p>{{ $activeWarning['pesan'] }}</p>
+                </div>
             </div>
-        </div>
-        <button type="button" class="aba-btn">Lihat Peringatan</button>
-    </section>
+            <a href="{{ route('notifikasi-wadah', ['device' => $selectedDevice['id']]) }}" class="aba-btn">Lihat Peringatan</a>
+        </section>
+    @endif
 
-    {{-- C. Status Kualitas Air (Green Hero Card Sesuai Mockup) --}}
+    {{-- C. Status Kualitas Air (Forest Green Hero Card Sesuai Figma) --}}
     <section class="card-status-forest">
         <div class="csf-head">
             <div>
                 <h2>Status Kualitas Air</h2>
                 <p>Indeks kualitas air berdasarkan data terbaru.</p>
             </div>
-            <span class="csf-badge-white"><i class="dot"></i> BAIK</span>
+            <span class="csf-badge-white"><i class="dot"></i> {{ $kualitas['status'] }}</span>
         </div>
 
         <div class="csf-center">
@@ -162,7 +91,7 @@
             </div>
 
             <div class="csf-gauge">
-                <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                <svg viewBox="0 0 120 120" width="110" height="110" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="60" cy="60" r="48" fill="none"
                         stroke="rgba(255,255,255,0.18)" stroke-width="12"/>
                     <circle cx="60" cy="60" r="48" fill="none"
@@ -194,7 +123,7 @@
                 <h3>Enam Parameter Kualitas Air Wadah</h3>
                 <p>Nilai masukan dan hasil fuzzifikasi untuk probe sensor pada {{ $selectedDevice['nama'] }}.</p>
             </div>
-            <a href="{{ route('inferensi-fuzzy') }}" class="csp-link-fuzzy">
+            <a href="{{ route('inferensi-fuzzy', ['device' => $selectedDevice['id']]) }}" class="csp-link-fuzzy">
                 <span>Telusuri Fuzzifikasi</span>
                 <i class="bi bi-arrow-up-right"></i>
             </a>
@@ -216,9 +145,8 @@
         </div>
     </section>
 
-    {{-- E. Split Grid: Grafik Tren Telemetri (Kiri) & Status Aktuator (Kanan) --}}
+    {{-- E. Split Grid: Grafik Tren Telemetri 6 Parameter & Status Aktuator Wadah --}}
     <div class="dashboard-split-row">
-        {{-- Kolom Kiri: Grafik Tren Telemetri Kualitas Air --}}
         <section class="card-chart-telemetri">
             <div class="cct-head">
                 <div>
@@ -231,34 +159,25 @@
                     <button type="button" class="cct-filter-btn" data-filter="do">DO</button>
                     <button type="button" class="cct-filter-btn" data-filter="salinitas">Salinitas</button>
                     <button type="button" class="cct-filter-btn" data-filter="suhu">Suhu</button>
+                    <button type="button" class="cct-filter-btn" data-filter="kekeruhan">Kekeruhan</button>
+                    <button type="button" class="cct-filter-btn" data-filter="level">Level Air</button>
                 </div>
             </div>
 
             <div class="cct-canvas-wrap">
-                <canvas id="chartTrenTelemetri" height="260"></canvas>
+                <canvas id="chartTrenTelemetri" height="245"></canvas>
             </div>
 
-            <div class="cct-legend-row">
-                <div class="cct-legend-item text-green">
-                    <span class="cct-legend-line" style="background: #10b981;"></span>
-                    <span>pH (8,48)</span>
-                </div>
-                <div class="cct-legend-item text-cyan">
-                    <span class="cct-legend-line" style="background: #0284c7;"></span>
-                    <span>DO (5,40 mg/L)</span>
-                </div>
-                <div class="cct-legend-item text-purple">
-                    <span class="cct-legend-line" style="background: #8b5cf6;"></span>
-                    <span>Salinitas (26,4 ppt)</span>
-                </div>
-                <div class="cct-legend-item text-orange">
-                    <span class="cct-legend-line" style="background: #f97316;"></span>
-                    <span>Suhu (32,4 &deg;C)</span>
-                </div>
+            <div class="cct-legend-grid">
+                @foreach ($telemetriTrend['datasets'] as $ds)
+                    <div class="cct-legend-item" style="color: {{ $ds['borderColor'] }};">
+                        <span class="cct-legend-line" style="background: {{ $ds['borderColor'] }};"></span>
+                        <span>{{ $ds['label'] }}</span>
+                    </div>
+                @endforeach
             </div>
         </section>
 
-        {{-- Kolom Kanan: Status Aktuator Wadah --}}
         <section class="card-aktuator-wadah">
             <div class="caw-head">
                 <div>
@@ -280,72 +199,111 @@
                 @endforeach
             </div>
 
-            @if (($userRole ?? session('user_role', 'teknisi')) === 'teknisi')
-                <a href="{{ route('kontrol-aktuator') }}" class="btn-open-panel-aktuator">
-                    <span>Buka Panel Kontrol 4 Aktuator & Otomasi</span>
-                </a>
-            @endif
+            <a href="{{ route('kontrol-aktuator', ['device' => $selectedDevice['id']]) }}" class="btn-open-panel-aktuator">
+                <span>Buka Panel Kontrol 4 Aktuator &amp; Otomasi</span>
+            </a>
         </section>
     </div>
 
+    {{-- Modal Simulasi Telemetri untuk Demo Pengujian Skenario Fuzzy --}}
+    <div class="ka-modal-backdrop" id="modalSimulasiTelemetri" aria-hidden="true">
+        <div class="ka-modal ka-modal-form" style="max-width: 520px; width: 100%; text-align: left;" role="dialog" aria-modal="true">
+            <h3 style="margin-bottom: 4px;">Simulasi Akuisisi Sensor ({{ $selectedDevice['id'] }})</h3>
+            <p style="margin-bottom: 16px; font-size: 13px; color: var(--muted);">Kirim pembacaan 6 sensor ke topik <code>crab/{{ $selectedDevice['id'] }}/telemetry</code> dan jalankan mesin Fuzzy Mamdani 54+14 aturan.</p>
 
-{{-- =========================================================================
-     3. TAMPILAN UTAMA: MANAJEMEN MULTI-DEVICE (KONDISI A, B, & C)
-     ========================================================================= --}}
+            <form method="POST" action="{{ route('iot.simulasi', ['kodeUnit' => $selectedDevice['id']]) }}">
+                @csrf
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="modal-form-group">
+                        <label>pH Air (5–11)</label>
+                        <input type="number" step="0.01" min="5" max="11" name="ph" class="modal-form-input" value="{{ $selectedDevice['ph_raw'] }}" required>
+                    </div>
+                    <div class="modal-form-group">
+                        <label>Salinitas (0–40 ppt)</label>
+                        <input type="number" step="0.1" min="0" max="40" name="salinitas" class="modal-form-input" value="{{ $selectedDevice['sal_raw'] }}" required>
+                    </div>
+                    <div class="modal-form-group">
+                        <label>Oksigen Terlarut / DO (0–12 mg/L)</label>
+                        <input type="number" step="0.01" min="0" max="12" name="do" class="modal-form-input" value="{{ $selectedDevice['do_raw'] }}" required>
+                    </div>
+                    <div class="modal-form-group">
+                        <label>Suhu Air (20–40 °C)</label>
+                        <input type="number" step="0.1" min="20" max="40" name="suhu" class="modal-form-input" value="{{ $selectedDevice['suhu_raw'] }}" required>
+                    </div>
+                    <div class="modal-form-group">
+                        <label>Kekeruhan (0–300 NTU)</label>
+                        <input type="number" step="1" min="0" max="300" name="kekeruhan" class="modal-form-input" value="{{ $selectedDevice['ntu_raw'] }}" required>
+                    </div>
+                    <div class="modal-form-group">
+                        <label>Level Air (0–100 %)</label>
+                        <input type="number" step="1" min="0" max="100" name="level_air" class="modal-form-input" value="{{ $selectedDevice['level_raw'] }}" required>
+                    </div>
+                </div>
+                <div class="ka-modal-actions" style="margin-top: 18px;">
+                    <button type="button" class="ka-btn-cancel" id="btnTutupSimulasi">Batal</button>
+                    <button type="submit" class="ka-btn-confirm">Kirim &amp; Evaluasi Fuzzy</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
 @else
+    {{-- =========================================================================
+         MODE DAFTAR MULTI-UNIT (SESUAI FIGMA FRAME: Tambah perangkat 1:804)
+         ========================================================================= --}}
+    <header class="page-head">
+        <div class="wadah-breadcrumb">Perangkat Saya</div>
+        <div class="page-head-bar wadah-head-bar">
+            <div>
+                <h1 class="wadah-main-title">
+                    @if ($isTeknisi)
+                        Manajemen Perangkat Wadah
+                        <span class="badge-role-pill">TEKNISI</span>
+                    @else
+                        Perangkat Saya
+                        <span class="badge-role-pill">NELAYAN</span>
+                    @endif
+                </h1>
+                <p>
+                    @if ($isTeknisi)
+                        Daftar seluruh unit jerigen dan wadah budidaya tambak. Dukungan multi-wadah dan pendaftaran node baru.
+                    @else
+                        Daftar wadah jerigen bioreaktor 20 liter kepiting bakau (Scylla serrata) binaan Anda. Pilih wadah untuk mulai memantau.
+                    @endif
+                </p>
+            </div>
+            <div class="wadah-head-actions">
+                <button type="button" class="btn-notif-bell" title="Notifikasi Alert ({{ $unreadNotifCount }} Belum Dikonfirmasi)">
+                    <i class="bi bi-bell"></i>
+                    @if ($unreadNotifCount > 0)
+                        <span class="notif-badge-dot">{{ $unreadNotifCount }}</span>
+                    @endif
+                </button>
+                <span class="pill-counter-box">
+                    {{ $totalDevices }} Wadah Terdaftar
+                </span>
+            </div>
+        </div>
+    </header>
 
-    {{-- KONDISI A: BELUM ADA PERANGKAT (0 PERANGKAT) --}}
     @if ($totalDevices === 0)
         <section class="card-empty-device">
             @include('partials.crab-onboarding')
-            <h3>Belum ada perangkat tambak kepiting</h3>
-            <p>Tambahkan perangkat untuk memantau enam parameter air: pH, oksigen terlarut, suhu air, level air, salinitas, dan kekeruhan.</p>
-            <button type="button" class="btn-primary-lime btn-trigger-tambah">
-                <i class="bi bi-plus-lg"></i>
-                <span>Tambahkan perangkat pertama</span>
-            </button>
+            <h3>Belum ada perangkat bioreaktor kepiting</h3>
+            <p>Tambahkan perangkat untuk memantau enam parameter air laut: pH, oksigen terlarut, suhu air, level air, salinitas, dan kekeruhan.</p>
+            @if ($isTeknisi)
+                <button type="button" class="btn-primary-lime btn-trigger-tambah">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Tambahkan perangkat pertama</span>
+                </button>
+            @endif
         </section>
-
-        <section class="three-steps-section">
-            <h3>Tiga langkah untuk mulai</h3>
-            <div class="three-steps-grid">
-                <div class="step-card">
-                    <div class="step-card-head">
-                        <span class="step-icon"><i class="bi bi-plug"></i></span>
-                        <h4>Pasang sensor air tambak</h4>
-                    </div>
-                    <p>Pasang sensor pada air tambak kepiting, lalu periksa catu daya perangkat.</p>
-                </div>
-
-                <div class="step-card">
-                    <div class="step-card-head">
-                        <span class="step-icon"><i class="bi bi-wifi"></i></span>
-                        <h4>Hubungkan ke jaringan</h4>
-                    </div>
-                    <p>Siapkan nama jaringan dan kata sandi Wi-Fi untuk perangkat tambak kepiting.</p>
-                </div>
-
-                <div class="step-card">
-                    <div class="step-card-head">
-                        <span class="step-icon"><i class="bi bi-activity"></i></span>
-                        <h4>Pantau enam parameter air</h4>
-                    </div>
-                    <p>Lihat pH, oksigen terlarut, suhu air, level air, salinitas, dan kekeruhan di dashboard.</p>
-                </div>
-            </div>
-
-            <p class="empty-footer-note">
-                Indeks kualitas air, tren parameter, dan notifikasi akan tersedia setelah perangkat tambak terhubung.
-            </p>
-        </section>
-
-    {{-- KONDISI B & C: SUDAH MEMILIKI PERANGKAT (1 - 5 ATAU 10 - 20+ WADAH) --}}
     @else
-        {{-- Banner Wadah Budidaya (RBAC: Nelayan vs Teknisi) --}}
+        {{-- Hero Card Manajemen Perangkat Wadah Tambak --}}
         <section class="wadah-hero-card">
             <div class="whc-content">
                 <h3>
-                    @if (($userRole ?? session('user_role', 'teknisi')) === 'teknisi')
+                    @if ($isTeknisi)
                         Manajemen Perangkat Wadah Tambak
                         <span class="badge-role-lime">TEKNISI</span>
                     @else
@@ -354,14 +312,10 @@
                     @endif
                 </h3>
                 <p>
-                    @if (($userRole ?? session('user_role', 'teknisi')) === 'teknisi')
-                        Pantau status koneksi telemetri dan konfigurasi seluruh unit node budidaya kepiting soka.
-                    @else
-                        Pilih wadah jerigen 20 liter atau modul apartemen box untuk membuka ruang kerja pemantauan.
-                    @endif
+                    Pantau status koneksi telemetri dan konfigurasi seluruh unit node budidaya kepiting bakau (Scylla serrata) skala jerigen bioreaktor 20L.
                 </p>
             </div>
-            @if (($userRole ?? session('user_role', 'teknisi')) === 'teknisi')
+            @if ($isTeknisi)
                 <button type="button" class="btn-add-device-hero btn-trigger-tambah" title="Daftarkan Node Perangkat Baru">
                     <i class="bi bi-plus-lg"></i>
                     <span>Tambah Perangkat Baru</span>
@@ -410,7 +364,7 @@
             </div>
         </section>
 
-        {{-- Toolbar Pencarian Real-Time & Counter --}}
+        {{-- Toolbar Pencarian --}}
         <div class="wadah-toolbar">
             <div class="wadah-search-box">
                 <i class="bi bi-search"></i>
@@ -421,29 +375,27 @@
             </div>
         </div>
 
-        {{-- Grid Kartu Wadah (3 Kolom Desktop Sesuai Desain Mockup) --}}
+        {{-- Grid Kartu Wadah (3 Kolom Desktop Sesuai Figma) --}}
         <div class="wadah-cards-grid" id="devicesGrid">
             @foreach ($devices as $index => $dev)
                 @php
-                    $indeksFloat = (float) str_replace(',', '.', $dev['indeks'] ?? 0);
+                    $indeksFloat = (float) ($dev['indeks'] ?? 0);
                     $indeksFmt = number_format($indeksFloat, 1, ',', '.');
                     $kualitasUpper = strtoupper($dev['kualitas'] ?? 'BAIK');
-                    $badgeColorClass = match($kualitasUpper) {
-                        'SANGAT BAIK', 'OPTIMAL' => 'status-pill-green',
-                        'BAIK'                   => 'status-pill-green',
-                        'CUKUP', 'NORMAL'        => 'status-pill-cyan',
-                        'WASPADA'                => 'status-pill-amber',
-                        'KRITIS'                 => 'status-pill-red',
-                        default                  => 'status-pill-green',
+                    $badgeColorClass = match ($kualitasUpper) {
+                        'SANGAT BAIK' => 'status-pill-green',
+                        'BAIK'        => 'status-pill-cyan',
+                        'KURANG BAIK' => 'status-pill-amber',
+                        'BURUK'       => 'status-pill-red',
+                        default       => 'status-pill-cyan',
                     };
                 @endphp
                 <article class="wadah-card device-list-item"
-                         data-name="{{ strtolower($dev['nama']) }}"
+                         data-name="{{ strtolower($dev['nama'] . ' ' . $dev['lokasi']) }}"
                          data-id="{{ strtolower($dev['id']) }}"
                          data-status="{{ $dev['status'] }}"
                          data-index="{{ $index }}">
-                    
-                    {{-- Baris Atas: Chip ID & Status Online/Offline --}}
+
                     <div class="wadah-card-top">
                         <span class="wadah-id-chip">{{ $dev['id'] }}</span>
                         <span class="wadah-status-pill {{ $dev['status'] === 'online' ? 'online' : 'offline' }}">
@@ -451,14 +403,12 @@
                         </span>
                     </div>
 
-                    {{-- Judul Wadah & Lokasi --}}
                     <h3 class="wadah-card-title">{{ $dev['nama'] }}</h3>
                     <div class="wadah-card-loc">
                         <i class="bi bi-geo-alt"></i>
                         <span>{{ $dev['lokasi'] }}</span>
                     </div>
 
-                    {{-- Kotak Nilai Kualitas Air --}}
                     <div class="wadah-quality-box">
                         <div class="wq-left">
                             <span class="wq-label">Status Kualitas Air</span>
@@ -471,7 +421,6 @@
                         </div>
                     </div>
 
-                    {{-- Baris Info Pembaruan Terakhir (Tanpa Petambak Binaan & Tanpa Populasi Kepiting) --}}
                     <div class="wadah-info-table">
                         <div class="wit-row">
                             <span class="wit-label">Pembaruan Terakhir:</span>
@@ -479,7 +428,6 @@
                         </div>
                     </div>
 
-                    {{-- Footer Aksi: Info Node & Pantau Wadah Ini --}}
                     <div class="wadah-card-footer">
                         <button type="button" class="btn-info-node btn-trigger-info-node"
                                 data-id="{{ $dev['id'] }}"
@@ -502,37 +450,14 @@
             @endforeach
         </div>
 
-        {{-- Pesan Jika Pencarian Tidak Ditemukan --}}
         <div id="noDevicesFound" style="display: none; background: #ffffff; border: 1px dashed var(--line); border-radius: 18px; padding: 48px 24px; text-align: center; margin-top: 14px;">
             <i class="bi bi-search" style="font-size: 32px; color: #94a3b8; display: block; margin-bottom: 12px;"></i>
             <h4 style="font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 6px;">Wadah tidak ditemukan</h4>
             <p style="font-size: 13.5px; color: var(--muted);">Tidak ada wadah budidaya yang cocok dengan kata kunci pencarian.</p>
         </div>
-
-        {{-- Paginasi untuk Skalabilitas Banyak Perangkat (10 - 20+) --}}
-        @if ($totalDevices > 8)
-            <div class="table-foot" style="margin-top: 22px;">
-                <span class="foot-info" id="deviceFootInfo">
-                    Menampilkan 1–8 dari {{ $totalDevices }} perangkat
-                </span>
-
-                <div class="riwayat-pager" id="devicePagination">
-                    <button class="pg-btn" id="devPgPrev" aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>
-                    @for ($p = 0; $p < ceil($totalDevices / 8); $p++)
-                        <button class="pg-btn {{ $p === 0 ? 'active' : '' }}" data-page="{{ $p }}">{{ $p + 1 }}</button>
-                    @endfor
-                    <button class="pg-btn" id="devPgNext" aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>
-                </div>
-            </div>
-        @endif
-
     @endif
-
 @endif
 
-{{-- =========================================================================
-     4. MODAL-MODAL INTERAKTIF (TAMBAH, EDIT, HAPUS PERANGKAT)
-     ========================================================================= --}}
 @include('partials.modal-tambah-perangkat')
 @include('partials.modal-edit-perangkat')
 @include('partials.modal-hapus-perangkat')
@@ -541,108 +466,62 @@
 @endsection
 
 @push('scripts')
-{{-- Script Grafik jika sedang membuka detail --}}
 @if ($selectedDevice)
 <script>
     window.TELEMETRI_TREND = @json($telemetriTrend);
 </script>
 <script src="{{ asset('js/dashboard.js') }}?v={{ @filemtime(public_path('js/dashboard.js')) ?: time() }}"></script>
 @endif
-
-{{-- Script Manajemen Multi-Device (Search, Filter, Paginasi, Modal Edit & Hapus) --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // 1. Trigger Buka Modal Tambah Perangkat
     const modalTambah = document.getElementById('modalTambahPerangkat');
-    document.querySelectorAll('.btn-trigger-tambah').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            if (modalTambah) {
-                modalTambah.classList.add('ka-modal-open');
-                modalTambah.setAttribute('aria-hidden', 'false');
-            }
+    const modalSimulasi = document.getElementById('modalSimulasiTelemetri');
+    const modalEdit = document.getElementById('modalEditPerangkat');
+    const modalHapus = document.getElementById('modalHapusPerangkat');
+    const modalInfoNode = document.getElementById('modalInfoNode');
+
+    document.querySelectorAll('.btn-trigger-tambah').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (modalTambah) modalTambah.classList.add('ka-modal-open');
         });
     });
+    document.getElementById('btnTutupModal')?.addEventListener('click', () => modalTambah?.classList.remove('ka-modal-open'));
 
-    const btnTutupTambah = document.getElementById('btnTutupModal');
-    if (btnTutupTambah && modalTambah) {
-        btnTutupTambah.addEventListener('click', function () {
-            modalTambah.classList.remove('ka-modal-open');
-            modalTambah.setAttribute('aria-hidden', 'true');
-        });
-    }
+    document.querySelectorAll('.btn-trigger-simulasi').forEach(btn => {
+        btn.addEventListener('click', () => modalSimulasi?.classList.add('ka-modal-open'));
+    });
+    document.getElementById('btnTutupSimulasi')?.addEventListener('click', () => modalSimulasi?.classList.remove('ka-modal-open'));
 
-    // 2. Modal Edit Perangkat
-    const modalEdit = document.getElementById('modalEditPerangkat');
     const formEdit = document.getElementById('formEditPerangkat');
     const inputEditNama = document.getElementById('editNamaPerangkat');
     const inputEditLokasi = document.getElementById('editLokasiPerangkat');
-    const btnBatalEdit = document.getElementById('btnBatalEdit');
-
-    document.querySelectorAll('.btn-edit-device').forEach(function (btn) {
+    document.querySelectorAll('.btn-edit-device').forEach(btn => {
         btn.addEventListener('click', function () {
             const id = this.getAttribute('data-id');
-            const nama = this.getAttribute('data-nama');
-            const lokasi = this.getAttribute('data-lokasi');
-
             if (formEdit) formEdit.action = '/perangkat/update/' + encodeURIComponent(id);
-            if (inputEditNama) inputEditNama.value = nama;
-            if (inputEditLokasi) inputEditLokasi.value = lokasi;
-
-            if (modalEdit) {
-                modalEdit.classList.add('ka-modal-open');
-                modalEdit.setAttribute('aria-hidden', 'false');
-            }
+            if (inputEditNama) inputEditNama.value = this.getAttribute('data-nama') || '';
+            if (inputEditLokasi) inputEditLokasi.value = this.getAttribute('data-lokasi') || '';
+            modalInfoNode?.classList.remove('ka-modal-open');
+            modalEdit?.classList.add('ka-modal-open');
         });
     });
+    document.getElementById('btnBatalEdit')?.addEventListener('click', () => modalEdit?.classList.remove('ka-modal-open'));
 
-    if (btnBatalEdit && modalEdit) {
-        btnBatalEdit.addEventListener('click', function () {
-            modalEdit.classList.remove('ka-modal-open');
-            modalEdit.setAttribute('aria-hidden', 'true');
-        });
-    }
-
-    // 3. Modal Hapus Perangkat
-    const modalHapus = document.getElementById('modalHapusPerangkat');
     const formHapus = document.getElementById('formHapusPerangkat');
     const labelHapusNama = document.getElementById('hapusNamaPerangkat');
-    const btnBatalHapus = document.getElementById('btnBatalHapus');
-
-    document.querySelectorAll('.btn-delete-device').forEach(function (btn) {
+    document.querySelectorAll('.btn-delete-device').forEach(btn => {
         btn.addEventListener('click', function () {
             const id = this.getAttribute('data-id');
             const nama = this.getAttribute('data-nama');
-
             if (formHapus) formHapus.action = '/perangkat/delete/' + encodeURIComponent(id);
             if (labelHapusNama) labelHapusNama.textContent = nama + ' (' + id + ')';
-
-            if (modalHapus) {
-                modalHapus.classList.add('ka-modal-open');
-                modalHapus.setAttribute('aria-hidden', 'false');
-            }
+            modalInfoNode?.classList.remove('ka-modal-open');
+            modalHapus?.classList.add('ka-modal-open');
         });
     });
+    document.getElementById('btnBatalHapus')?.addEventListener('click', () => modalHapus?.classList.remove('ka-modal-open'));
 
-    if (btnBatalHapus && modalHapus) {
-        btnBatalHapus.addEventListener('click', function () {
-            modalHapus.classList.remove('ka-modal-open');
-            modalHapus.setAttribute('aria-hidden', 'true');
-        });
-    }
-
-    // Modal Info Node Telemetri
-    const modalInfoNode = document.getElementById('modalInfoNode');
-    const infoNodeTitle = document.getElementById('infoNodeTitle');
-    const infoNodeId = document.getElementById('infoNodeId');
-    const infoNodeLokasi = document.getElementById('infoNodeLokasi');
-    const infoNodeStatus = document.getElementById('infoNodeStatus');
-    const infoNodeToken = document.getElementById('infoNodeToken');
-    const btnCopyInfoToken = document.getElementById('btnCopyInfoToken');
-    const btnInfoEdit = document.getElementById('btnInfoEdit');
-    const btnInfoDelete = document.getElementById('btnInfoDelete');
-    const btnTutupInfoNode = document.getElementById('btnTutupInfoNode');
-
-    document.querySelectorAll('.btn-trigger-info-node').forEach(function (btn) {
+    document.querySelectorAll('.btn-trigger-info-node').forEach(btn => {
         btn.addEventListener('click', function () {
             const id = this.getAttribute('data-id') || '-';
             const nama = this.getAttribute('data-nama') || '-';
@@ -650,238 +529,60 @@ document.addEventListener('DOMContentLoaded', function () {
             const token = this.getAttribute('data-token') || '-';
             const status = this.getAttribute('data-status') || 'online';
 
-            if (infoNodeTitle) infoNodeTitle.textContent = nama;
-            if (infoNodeId) infoNodeId.textContent = id;
-            if (infoNodeLokasi) infoNodeLokasi.textContent = lokasi;
-            if (infoNodeStatus) {
+            document.getElementById('infoNodeTitle') && (document.getElementById('infoNodeTitle').textContent = nama);
+            document.getElementById('infoNodeId') && (document.getElementById('infoNodeId').textContent = id);
+            document.getElementById('infoNodeLokasi') && (document.getElementById('infoNodeLokasi').textContent = lokasi);
+            const stEl = document.getElementById('infoNodeStatus');
+            if (stEl) {
                 const isOnline = status.toLowerCase() === 'online';
-                infoNodeStatus.textContent = isOnline ? '🟢 ONLINE' : '⚪ OFFLINE';
-                infoNodeStatus.style.color = isOnline ? '#16a34a' : '#64748b';
+                stEl.textContent = isOnline ? 'ONLINE (MQTT TLS)' : 'OFFLINE';
+                stEl.style.color = isOnline ? '#16a34a' : '#64748b';
             }
-            if (infoNodeToken) infoNodeToken.textContent = token;
-            if (btnCopyInfoToken) btnCopyInfoToken.setAttribute('data-token', token);
-
-            if (btnInfoEdit) {
-                btnInfoEdit.setAttribute('data-id', id);
-                btnInfoEdit.setAttribute('data-nama', nama);
-                btnInfoEdit.setAttribute('data-lokasi', lokasi);
+            document.getElementById('infoNodeToken') && (document.getElementById('infoNodeToken').textContent = token);
+            const copyBtn = document.getElementById('btnCopyInfoToken');
+            if (copyBtn) {
+                copyBtn.setAttribute('data-token', token);
+                copyBtn.onclick = function () {
+                    navigator.clipboard?.writeText(token);
+                    copyBtn.textContent = 'Tersalin!';
+                    setTimeout(() => copyBtn.textContent = 'Salin', 1500);
+                };
             }
-            if (btnInfoDelete) {
-                btnInfoDelete.setAttribute('data-id', id);
-                btnInfoDelete.setAttribute('data-nama', nama);
+            const bEdit = document.getElementById('btnInfoEdit');
+            if (bEdit) {
+                bEdit.setAttribute('data-id', id);
+                bEdit.setAttribute('data-nama', nama);
+                bEdit.setAttribute('data-lokasi', lokasi);
             }
-
-            if (modalInfoNode) {
-                modalInfoNode.classList.add('ka-modal-open');
-                modalInfoNode.setAttribute('aria-hidden', 'false');
+            const bDel = document.getElementById('btnInfoDelete');
+            if (bDel) {
+                bDel.setAttribute('data-id', id);
+                bDel.setAttribute('data-nama', nama);
             }
+            modalInfoNode?.classList.add('ka-modal-open');
         });
     });
+    document.getElementById('btnTutupInfoNode')?.addEventListener('click', () => modalInfoNode?.classList.remove('ka-modal-open'));
 
-    if (btnTutupInfoNode && modalInfoNode) {
-        btnTutupInfoNode.addEventListener('click', function () {
-            modalInfoNode.classList.remove('ka-modal-open');
-            modalInfoNode.setAttribute('aria-hidden', 'true');
-        });
-    }
-
-    if (btnInfoEdit && modalInfoNode) {
-        btnInfoEdit.addEventListener('click', function () {
-            modalInfoNode.classList.remove('ka-modal-open');
-            modalInfoNode.setAttribute('aria-hidden', 'true');
-        });
-    }
-
-    if (btnInfoDelete && modalInfoNode) {
-        btnInfoDelete.addEventListener('click', function () {
-            modalInfoNode.classList.remove('ka-modal-open');
-            modalInfoNode.setAttribute('aria-hidden', 'true');
-        });
-    }
-
-    // Tutup modal jika klik backdrop
-    [modalTambah, modalEdit, modalHapus, modalInfoNode].forEach(function (m) {
-        if (!m) return;
-        m.addEventListener('click', function (e) {
-            if (e.target === m) {
-                m.classList.remove('ka-modal-open');
-                m.setAttribute('aria-hidden', 'true');
-            }
-        });
+    [modalTambah, modalSimulasi, modalEdit, modalHapus, modalInfoNode].forEach(m => {
+        m?.addEventListener('click', e => { if (e.target === m) m.classList.remove('ka-modal-open'); });
     });
 
-    // 4. Pencarian & Filter Real-Time Perangkat
-    const searchInput   = document.getElementById('deviceSearchInput');
-    const filterBtns    = document.querySelectorAll('.filter-chip-btn');
-    // Gunakan .device-list-item untuk horizontal list layout
-    const cards         = document.querySelectorAll('.device-list-item');
-    const noFound       = document.getElementById('noDevicesFound');
+    const searchInput = document.getElementById('deviceSearchInput');
+    const cards = document.querySelectorAll('.device-list-item');
+    const noFound = document.getElementById('noDevicesFound');
+    const displayedCount = document.getElementById('displayedCount');
 
-    // Paginasi: 8 item per halaman
-    const PAGE_SIZE      = 8;
-    let currentFilter    = 'all';
-    let searchQuery      = '';
-    let currentPage      = 0;
-
-    // Ambil elemen paginasi
-    const pgPrev         = document.getElementById('devPgPrev');
-    const pgNext         = document.getElementById('devPgNext');
-    const pgBtns         = document.querySelectorAll('#devicePagination [data-page]');
-    const footInfo       = document.getElementById('deviceFootInfo');
-
-    function applyFilterAndSearch() {
-        // Kumpulkan item yang cocok filter + search
-        let matched = [];
-        cards.forEach(function (card) {
-            const name   = card.getAttribute('data-name') || '';
-            const id     = card.getAttribute('data-id') || '';
-            const status = card.getAttribute('data-status') || '';
-
-            const matchesSearch = !searchQuery || name.includes(searchQuery) || id.includes(searchQuery);
-            const matchesFilter = (currentFilter === 'all') || (status === currentFilter);
-
-            if (matchesSearch && matchesFilter) {
-                matched.push(card);
-                card.style.display = 'none'; // akan diatur oleh paginasi
-            } else {
-                card.style.display = 'none';
-            }
+    searchInput?.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        let count = 0;
+        cards.forEach(c => {
+            const match = !q || (c.dataset.name || '').includes(q) || (c.dataset.id || '').includes(q);
+            c.style.display = match ? '' : 'none';
+            if (match) count++;
         });
-
-        // Reset halaman ke 0 setiap kali filter/search berubah
-        currentPage = 0;
-        renderPage(matched);
-
-        if (noFound) {
-            noFound.style.display = (matched.length === 0 && cards.length > 0) ? 'block' : 'none';
-        }
-    }
-
-    function renderPage(matched) {
-        // Sembunyikan semua dulu
-        cards.forEach(c => c.style.display = 'none');
-
-        if (!matched || matched.length === 0) return;
-
-        const start = currentPage * PAGE_SIZE;
-        const end   = Math.min(start + PAGE_SIZE, matched.length);
-
-        for (let i = start; i < end; i++) {
-            matched[i].style.display = '';
-        }
-
-        // Update info teks
-        if (footInfo) {
-            footInfo.textContent = 'Menampilkan ' + (start + 1) + '–' + end + ' dari ' + matched.length + ' perangkat';
-        }
-        const displayedCount = document.getElementById('displayedCount');
-        if (displayedCount) {
-            displayedCount.textContent = matched.length;
-        }
-
-        // Aktifkan tombol paginasi yang sesuai
-        pgBtns.forEach(function (btn) {
-            const pg = parseInt(btn.getAttribute('data-page'), 10);
-            btn.classList.toggle('active', pg === currentPage);
-        });
-        if (pgPrev) pgPrev.disabled = (currentPage === 0);
-        if (pgNext) pgNext.disabled = (end >= matched.length);
-    }
-
-    // Jalankan filter + paginasi pertama kali (tampilkan semua, halaman 0)
-    let matchedCache = [];
-    function refresh() {
-        matchedCache = [];
-        cards.forEach(function (card) {
-            const name   = card.getAttribute('data-name') || '';
-            const id     = card.getAttribute('data-id') || '';
-            const status = card.getAttribute('data-status') || '';
-            const matchesSearch = !searchQuery || name.includes(searchQuery) || id.includes(searchQuery);
-            const matchesFilter = (currentFilter === 'all') || (status === currentFilter);
-            if (matchesSearch && matchesFilter) matchedCache.push(card);
-        });
-        currentPage = 0;
-        renderPage(matchedCache);
-        if (noFound) {
-            noFound.style.display = (matchedCache.length === 0 && cards.length > 0) ? 'block' : 'none';
-        }
-    }
-    refresh();
-
-    if (searchInput) {
-        searchInput.addEventListener('input', function () {
-            searchQuery = this.value.trim().toLowerCase();
-            refresh();
-        });
-    }
-
-    filterBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            filterBtns.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            currentFilter = this.getAttribute('data-filter') || 'all';
-            refresh();
-        });
-    });
-
-    // Paginasi tombol nomor halaman
-    pgBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            currentPage = parseInt(this.getAttribute('data-page'), 10);
-            renderPage(matchedCache);
-        });
-    });
-    if (pgPrev) {
-        pgPrev.addEventListener('click', function () {
-            if (currentPage > 0) { currentPage--; renderPage(matchedCache); }
-        });
-    }
-    if (pgNext) {
-        pgNext.addEventListener('click', function () {
-            const totalPages = Math.ceil(matchedCache.length / PAGE_SIZE);
-            if (currentPage < totalPages - 1) { currentPage++; renderPage(matchedCache); }
-        });
-    }
-
-    // 5. Salin API Key ke Clipboard
-    document.querySelectorAll('.btn-copy-token').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            const token = this.getAttribute('data-token');
-            const icon  = this.querySelector('i');
-            const text  = this.querySelector('.copy-text');
-
-            function showCopied() {
-                if (icon) icon.className = 'bi bi-check2';
-                if (text) text.textContent = 'Tersalin!';
-                btn.classList.add('copied');
-                setTimeout(function () {
-                    if (icon) icon.className = 'bi bi-copy';
-                    if (text) text.textContent = 'Salin';
-                    btn.classList.remove('copied');
-                }, 2000);
-            }
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(token).then(showCopied).catch(function () {
-                    fallbackCopy(token);
-                });
-            } else {
-                fallbackCopy(token);
-            }
-
-            function fallbackCopy(val) {
-                const el = document.createElement('textarea');
-                el.value = val;
-                el.style.position = 'fixed';
-                el.style.opacity = '0';
-                document.body.appendChild(el);
-                el.select();
-                document.execCommand('copy');
-                document.body.removeChild(el);
-                showCopied();
-            }
-        });
+        if (displayedCount) displayedCount.textContent = count;
+        if (noFound) noFound.style.display = (count === 0 && cards.length > 0) ? 'block' : 'none';
     });
 });
 </script>

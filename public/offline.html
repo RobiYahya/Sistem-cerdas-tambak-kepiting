@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#163329">
+    <title>Offline — AquaCrab IoT</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: #133125;
+            color: #ffffff;
+            font-family: system-ui, -apple-system, sans-serif;
+            text-align: center;
+        }
+        .box {
+            max-width: 380px;
+            background: #173c2d;
+            border: 1px solid #2b5945;
+            border-radius: 24px;
+            padding: 32px 24px;
+        }
+        .logo {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 16px;
+            border-radius: 16px;
+            background: #9dd12f;
+            color: #133125;
+            display: grid;
+            place-items: center;
+            font-size: 26px;
+            font-weight: 800;
+        }
+        h1 { font-size: 20px; margin-bottom: 8px; }
+        p { font-size: 13.5px; color: #a7c8b8; line-height: 1.6; margin-bottom: 20px; }
+        button {
+            width: 100%;
+            height: 46px;
+            border: none;
+            border-radius: 12px;
+            background: #9dd12f;
+            color: #133125;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <div class="logo">A</div>
+        <h1>Koneksi Jaringan Terputus</h1>
+        <p>Perangkat HP Anda sedang offline. Mesin Fuzzy Mamdani pada ESP32 tetap menjaga kualitas air wadah secara mandiri (Edge Computing). Periksa sinyal Wi-Fi/seluler lalu muat ulang.</p>
+        <button type="button" onclick="window.location.reload()">Coba Hubungkan Ulang</button>
+    </div>
+</body>
+</html>
