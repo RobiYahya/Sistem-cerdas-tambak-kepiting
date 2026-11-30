@@ -4,9 +4,9 @@
         <div class="ka-modal-icon" style="background: #fef2f2; color: #dc2626; border-color: #fecaca;">
             <i class="bi bi-trash3-fill"></i>
         </div>
-        <h3 id="modalHapusTitle" style="margin-bottom: 8px;">Hapus Perangkat Tambak?</h3>
+        <h3 id="modalHapusTitle" style="margin-bottom: 8px;">Hapus Wadah Bioreaktor?</h3>
         <p style="margin-bottom: 24px; font-size: 13.5px; color: var(--muted); line-height: 1.6;">
-            Apakah Anda yakin ingin menghapus perangkat <strong id="hapusNamaPerangkat" style="color: var(--ink);"></strong>? Data sensor yang tersimpan tidak akan dapat dipantau lagi.
+            Apakah Anda yakin ingin menghapus unit wadah <strong id="hapusNamaPerangkat" style="color: var(--ink);"></strong>? Riwayat telemetri, log kontrol, dan notifikasi unit ini akan ikut dihapus.
         </p>
 
         <form id="formHapusPerangkat" method="POST" action="">
@@ -18,4 +18,3 @@
         </form>
     </div>
 </div>
-

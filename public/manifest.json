@@ -1,0 +1,58 @@
+{
+  "id": "/",
+  "name": "AquaCrab IoT Monitoring System",
+  "short_name": "AquaCrab",
+  "description": "Sistem Cerdas Monitoring & Kontrol Otomatis Kualitas Air Laut Budidaya Kepiting Bakau (Scylla serrata) Skala Jerigen 20L",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#133125",
+  "theme_color": "#163329",
+  "orientation": "portrait-primary",
+  "lang": "id-ID",
+  "categories": ["utilities", "productivity", "business"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Aplikasi Lapangan HP",
+      "short_name": "Mode HP",
+      "description": "Buka layar ringkas 3-tab khusus pemantauan lapangan di HP",
+      "url": "/mobile-app?standalone=1",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Kontrol Aktuator",
+      "short_name": "Kontrol",
+      "description": "Kendalikan 4 relay aktuator 12V & mode Autopilot Fuzzy",
+      "url": "/kontrol-aktuator",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Pusat Notifikasi",
+      "short_name": "Alarm",
+      "description": "Lihat dan konfirmasi peringatan Kritis & Tinggi",
+      "url": "/notifikasi-wadah",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

@@ -2,40 +2,50 @@
     'use strict';
 
     const canvas = document.getElementById('chartTrenTelemetri');
-    if (!canvas) return;
+    if (!canvas || typeof Chart === 'undefined') return;
 
     const trendData = window.TELEMETRI_TREND || {
         labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', 'Sekarang'],
         datasets: [
-            { id: 'ph', label: 'pH (8,48)', data: [6.2, 6.4, 6.4, 6.5, 6.6, 6.1, 6.3], borderColor: '#10b981' },
-            { id: 'do', label: 'DO (5,40 mg/L)', data: [6.9, 7.3, 7.5, 7.4, 7.3, 7.6, 7.7], borderColor: '#0284c7' },
-            { id: 'salinitas', label: 'Salinitas (26,4 ppt)', data: [7.5, 7.4, 7.3, 7.2, 7.1, 7.3, 7.6], borderColor: '#8b5cf6' },
-            { id: 'suhu', label: 'Suhu (32,4 °C)', data: [7.7, 7.8, 7.7, 7.5, 8.4, 7.2, 8.2], borderColor: '#f97316' },
+            { id: 'ph', label: 'pH (7,85)', data: [7.7, 7.8, 7.9, 7.8, 7.9, 7.8, 7.85], borderColor: '#00b884' },
+            { id: 'do', label: 'DO (6,10 mg/L)', data: [5.9, 6.0, 6.1, 6.2, 6.0, 6.1, 6.1], borderColor: '#007fbe' },
+            { id: 'salinitas', label: 'Salinitas (26,5 ppt)', data: [26.0, 26.2, 26.4, 26.5, 26.3, 26.4, 26.5], borderColor: '#8b5cf6' },
+            { id: 'suhu', label: 'Suhu (29,4 °C)', data: [28.8, 29.0, 29.2, 29.5, 29.4, 29.3, 29.4], borderColor: '#f97316' },
+            { id: 'kekeruhan', label: 'Kekeruhan (18 NTU)', data: [16, 17, 18, 19, 18, 17, 18], borderColor: '#d49400' },
+            { id: 'level', label: 'Level Air (82%)', data: [80, 81, 82, 82, 81, 82, 82], borderColor: '#00a7c5' },
         ]
     };
 
-    const allDatasets = trendData.datasets.map(function (ds) {
-        return {
-            label: ds.label,
-            data: ds.data,
-            borderColor: ds.borderColor,
-            backgroundColor: 'transparent',
-            borderWidth: 2.8,
-            tension: 0.45,
-            pointRadius: 0,
-            pointHoverRadius: 5,
-            pointHoverBackgroundColor: ds.borderColor,
-            pointHoverBorderColor: '#ffffff',
-            pointHoverBorderWidth: 2,
-            id: ds.id,
-        };
-    });
+    const rightAxisIds = new Set(['salinitas', 'suhu', 'kekeruhan', 'level']);
+
+    function buildDatasets(filter) {
+        return trendData.datasets
+            .filter(function (ds) { return filter === 'all' || ds.id === filter; })
+            .map(function (ds) {
+                const useRight = filter === 'all' && rightAxisIds.has(ds.id);
+                return {
+                    label: ds.label,
+                    data: ds.data,
+                    borderColor: ds.borderColor,
+                    backgroundColor: 'transparent',
+                    borderWidth: 2.6,
+                    tension: 0.42,
+                    pointRadius: filter === 'all' ? 0 : 3,
+                    pointHoverRadius: 5,
+                    pointHoverBackgroundColor: ds.borderColor,
+                    pointHoverBorderColor: '#ffffff',
+                    pointHoverBorderWidth: 2,
+                    id: ds.id,
+                    yAxisID: useRight ? 'yRight' : 'y',
+                };
+            });
+    }
 
     const chart = new Chart(canvas, {
         type: 'line',
         data: {
             labels: trendData.labels,
-            datasets: allDatasets,
+            datasets: buildDatasets('all'),
         },
         options: {
             responsive: true,
@@ -61,6 +71,7 @@
                     },
                 },
                 y: {
+                    position: 'left',
                     grid: { color: '#f1f5f9' },
                     border: { display: false },
                     ticks: {
@@ -69,23 +80,31 @@
                         padding: 8,
                     },
                 },
+                yRight: {
+                    position: 'right',
+                    display: true,
+                    grid: { drawOnChartArea: false },
+                    border: { display: false },
+                    ticks: {
+                        color: '#94a3b8',
+                        font: { family: 'Poppins', size: 11 },
+                        padding: 8,
+                    },
+                },
             },
         },
     });
 
-    // Filter Buttons [Semua] [pH] [DO] [Salinitas] [Suhu]
+    // Filter Buttons [Semua] [pH] [DO] [Salinitas] [Suhu] [Kekeruhan] [Level Air]
     const filterBtns = document.querySelectorAll('#chartFilterTabs .cct-filter-btn');
     filterBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
             filterBtns.forEach(function (b) { b.classList.remove('active'); });
             this.classList.add('active');
 
-            const filter = this.getAttribute('data-filter');
-            if (filter === 'all') {
-                chart.data.datasets = allDatasets;
-            } else {
-                chart.data.datasets = allDatasets.filter(function (ds) { return ds.id === filter; });
-            }
+            const filter = this.getAttribute('data-filter') || 'all';
+            chart.data.datasets = buildDatasets(filter);
+            chart.options.scales.yRight.display = (filter === 'all');
             chart.update();
         });
     });

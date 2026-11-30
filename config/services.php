@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    'aquacrab' => [
+        'dispatch_enabled'         => (bool) env('ALERT_DISPATCH_ENABLED', true),
+        'mqtt_host'                => env('MQTT_BROKER_HOST', 'broker.emqx.io'),
+        'mqtt_port'                => (int) env('MQTT_BROKER_PORT', 8883),
+        'mqtt_tls'                 => (bool) env('MQTT_TLS_ENABLED', true),
+        'mqtt_username'            => env('MQTT_USERNAME'),
+        'mqtt_password'            => env('MQTT_PASSWORD'),
+        'telegram_bot_token'       => env('TELEGRAM_BOT_TOKEN'),
+        'telegram_default_chat_id' => env('TELEGRAM_DEFAULT_CHAT_ID'),
+        'callmebot_user'           => env('CALLMEBOT_USER'),
+        'fonnte_token'             => env('FONNTE_TOKEN'),
+        'fonnte_default_target'    => env('FONNTE_DEFAULT_TARGET'),
+    ],
+
 ];

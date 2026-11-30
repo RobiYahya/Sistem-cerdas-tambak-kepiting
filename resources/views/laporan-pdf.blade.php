@@ -386,7 +386,7 @@
                 <div class="doc-logo">A</div>
                 <div>
                     <div class="doc-company">AquaCrab IoT Systems</div>
-                    <div class="doc-sub">Sistem Cerdas Pemantauan Kualitas Air Wadah Kepiting</div>
+                    <div class="doc-sub">Sistem Cerdas Kualitas Air Budidaya Kepiting Bakau (Scylla serrata) — Jerigen 20L</div>
                 </div>
             </div>
             <div class="doc-meta-right">
@@ -433,6 +433,35 @@
             </div>
         </section>
 
+        {{-- 3.5 RINGKASAN RATA-RATA PARAMETER --}}
+        <h2 class="section-heading">Ringkasan Rata-Rata Parameter &amp; Indeks SKA</h2>
+        <section class="stats-grid">
+            <div class="stat-box">
+                <span class="sb-lbl">Rata-rata pH</span>
+                <span class="sb-val">{{ $stats['avg_ph'] ?? '-' }}</span>
+            </div>
+            <div class="stat-box">
+                <span class="sb-lbl">Rata-rata DO</span>
+                <span class="sb-val">{{ $stats['avg_do'] ?? '-' }}</span>
+            </div>
+            <div class="stat-box">
+                <span class="sb-lbl">Salinitas</span>
+                <span class="sb-val">{{ $stats['avg_sal'] ?? '-' }}</span>
+            </div>
+            <div class="stat-box">
+                <span class="sb-lbl">Suhu Air</span>
+                <span class="sb-val">{{ $stats['avg_suhu'] ?? '-' }}</span>
+            </div>
+            <div class="stat-box">
+                <span class="sb-lbl">Skor Fuzzy (z*)</span>
+                <span class="sb-val">{{ $stats['avg_skor'] ?? '-' }}</span>
+            </div>
+            <div class="stat-box">
+                <span class="sb-lbl">Total Entri</span>
+                <span class="sb-val">{{ $stats['total_entri'] ?? 0 }}</span>
+            </div>
+        </section>
+
         {{-- 4. TABEL RINCIAN PENGUKURAN TELEMETRI --}}
         <h2 class="section-heading">Log Pengukuran Telemetri Sensor</h2>
         <table class="report-table">
@@ -465,7 +494,7 @@
                         <td><strong>{{ $r['skor'] }}</strong></td>
                         <td>
                             <span class="badge-status-print bsp-{{ $r['status'] }}">
-                                {{ strtoupper($r['status']) }}
+                                {{ $r['status_label'] ?? strtoupper($r['status']) }}
                             </span>
                         </td>
                         <td>{{ $r['aktuator'] }}</td>
