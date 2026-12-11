@@ -3,7 +3,7 @@
   "name": "AquaCrab IoT Monitoring System",
   "short_name": "AquaCrab",
   "description": "Sistem Cerdas Monitoring & Kontrol Otomatis Kualitas Air Laut Budidaya Kepiting Bakau (Scylla serrata) Skala Jerigen 20L",
-  "start_url": "/?source=pwa",
+  "start_url": "/mobile-app?standalone=1",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

@@ -4,6 +4,370 @@
 
 @section('content')
 
+<style>
+    /* =========================================================================
+       RESPONSIVE MOBILE FIXES (Mencegah Overflow & Konten Keluar Batas)
+       ========================================================================= */
+    .simulasi-form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    /* Pastikan Chart.js dan elemen flex/grid tidak mendorong lebar layar */
+    .dashboard-split-row > *,
+    .wadah-cards-grid > *,
+    .wadah-stats-grid > *,
+    .csp-grid > *,
+    .dsh-left,
+    .dsh-right,
+    .dsh-title-group,
+    .aba-left,
+    .aba-content,
+    .cawi-info {
+        min-width: 0;
+    }
+
+    .cct-canvas-wrap {
+        position: relative;
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+    }
+
+    @media (max-width: 992px) {
+        .dashboard-split-row {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: 16px !important;
+        }
+
+        .wadah-cards-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        }
+    }
+
+    @media (max-width: 768px) {
+        /* 1. Sub-Header Detail Wadah */
+        .device-subcard-header {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 14px !important;
+            padding: 16px !important;
+        }
+
+        .dsh-left {
+            align-items: flex-start !important;
+            gap: 12px !important;
+        }
+
+        .dsh-main-title {
+            font-size: 18px !important;
+            line-height: 1.3 !important;
+            word-break: break-word;
+        }
+
+        .dsh-meta-row {
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+        }
+
+        .dsh-right {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 10px !important;
+            width: 100% !important;
+        }
+
+        .dsh-tabs {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            width: 100% !important;
+        }
+
+        .dsh-tab {
+            flex: 1 1 auto !important;
+            text-align: center !important;
+            justify-content: center !important;
+            font-size: 12.5px !important;
+            padding: 8px 10px !important;
+            white-space: nowrap;
+        }
+
+        .device-subcard-header .wadah-status-pill {
+            align-self: flex-start !important;
+        }
+
+        /* 2. Banner Peringatan Kontekstual */
+        .alert-banner-amber {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 12px !important;
+            padding: 14px !important;
+        }
+
+        .aba-left {
+            align-items: flex-start !important;
+        }
+
+        .aba-btn {
+            width: 100% !important;
+            text-align: center !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+        }
+
+        /* 3. Card Status Kualitas Air (Forest Green) */
+        .card-status-forest {
+            padding: 18px 16px !important;
+        }
+
+        .csf-head {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
+        }
+
+        .csf-center {
+            flex-wrap: wrap !important;
+            gap: 16px !important;
+            justify-content: space-between !important;
+        }
+
+        .csf-val-big {
+            font-size: 36px !important;
+        }
+
+        .csf-subcards {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+        }
+
+        /* 4. Enam Parameter Kualitas Air */
+        .card-six-parameters {
+            padding: 16px !important;
+        }
+
+        .csp-head {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
+        }
+
+        .csp-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+        }
+
+        .csp-item-card {
+            padding: 12px !important;
+        }
+
+        /* 5. Grafik Tren Telemetri & Filter Tabs */
+        .card-chart-telemetri,
+        .card-aktuator-wadah {
+            padding: 16px !important;
+            overflow: hidden !important;
+        }
+
+        .cct-head {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 12px !important;
+        }
+
+        .cct-filter-tabs {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            width: 100% !important;
+        }
+
+        .cct-filter-btn {
+            padding: 6px 10px !important;
+            font-size: 12px !important;
+            flex: 0 1 auto !important;
+        }
+
+        .cct-legend-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+        }
+
+        /* 6. Status Aktuator Wadah */
+        .caw-item {
+            gap: 10px !important;
+        }
+
+        .cawi-info strong,
+        .cawi-info span {
+            word-break: break-word;
+        }
+
+        .btn-open-panel-aktuator {
+            width: 100% !important;
+            box-sizing: border-box !important;
+            text-align: center !important;
+            white-space: normal !important;
+            line-height: 1.4 !important;
+            padding: 12px 14px !important;
+        }
+
+        /* 7. Mode Daftar Multi-Unit (Perangkat Saya / Manajemen Wadah) */
+        .wadah-head-bar {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 12px !important;
+        }
+
+        .wadah-main-title {
+            font-size: 20px !important;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+        }
+
+        .wadah-head-actions {
+            width: 100% !important;
+            justify-content: space-between !important;
+        }
+
+        .wadah-hero-card {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 14px !important;
+            padding: 18px 16px !important;
+        }
+
+        .wadah-hero-card h3 {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+            font-size: 17px !important;
+        }
+
+        .btn-add-device-hero {
+            width: 100% !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+        }
+
+        .wadah-stats-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+        }
+
+        .wstat-card {
+            padding: 14px !important;
+        }
+
+        .wstat-num {
+            font-size: 22px !important;
+        }
+
+        .wadah-toolbar {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 10px !important;
+        }
+
+        .wadah-search-box {
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+
+        .wadah-cards-grid {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: 14px !important;
+        }
+
+        .wadah-card {
+            padding: 16px !important;
+            overflow: hidden !important;
+        }
+
+        .wit-row {
+            flex-wrap: wrap !important;
+            gap: 4px !important;
+        }
+
+        .wit-mono {
+            word-break: break-all !important;
+        }
+
+        .wadah-card-footer {
+            flex-wrap: wrap !important;
+            gap: 8px !important;
+        }
+
+        .wadah-card-footer .btn-info-node,
+        .wadah-card-footer .btn-pantau-wadah {
+            flex: 1 1 auto !important;
+            justify-content: center !important;
+            text-align: center !important;
+        }
+
+        /* 8. Modal Responsif */
+        .ka-modal-backdrop {
+            padding: 14px !important;
+            box-sizing: border-box !important;
+        }
+
+        .ka-modal,
+        .ka-modal-form {
+            width: 100% !important;
+            max-width: 100% !important;
+            max-height: 90vh !important;
+            overflow-y: auto !important;
+            padding: 18px 16px !important;
+            box-sizing: border-box !important;
+        }
+
+        .simulasi-form-grid {
+            grid-template-columns: 1fr !important;
+            gap: 10px !important;
+        }
+
+        .ka-modal-actions {
+            flex-direction: column-reverse !important;
+            gap: 8px !important;
+        }
+
+        .ka-modal-actions button {
+            width: 100% !important;
+            justify-content: center !important;
+        }
+    }
+
+    @media (max-width: 400px) {
+        .wadah-stats-grid,
+        .csp-grid,
+        .csf-subcards,
+        .cct-legend-grid {
+            grid-template-columns: minmax(0, 1fr) !important;
+        }
+
+        .wadah-card-footer {
+            flex-direction: column !important;
+        }
+
+        .wadah-card-footer .btn-info-node,
+        .wadah-card-footer .btn-pantau-wadah {
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+    }
+</style>
+
 @if ($selectedDevice)
     {{-- =========================================================================
          MODE DETAIL WADAH (SESUAI FIGMA FRAME: dashboard 1:456)
@@ -209,11 +573,11 @@
     <div class="ka-modal-backdrop" id="modalSimulasiTelemetri" aria-hidden="true">
         <div class="ka-modal ka-modal-form" style="max-width: 520px; width: 100%; text-align: left;" role="dialog" aria-modal="true">
             <h3 style="margin-bottom: 4px;">Simulasi Akuisisi Sensor ({{ $selectedDevice['id'] }})</h3>
-            <p style="margin-bottom: 16px; font-size: 13px; color: var(--muted);">Kirim pembacaan 6 sensor ke topik <code>crab/{{ $selectedDevice['id'] }}/telemetry</code> dan jalankan mesin Fuzzy Mamdani 54+14 aturan.</p>
+            <p style="margin-bottom: 16px; font-size: 13px; color: var(--muted); word-break: break-word;">Kirim pembacaan 6 sensor ke topik <code>crab/{{ $selectedDevice['id'] }}/telemetry</code> dan jalankan mesin Fuzzy Mamdani 54+14 aturan.</p>
 
             <form method="POST" action="{{ route('iot.simulasi', ['kodeUnit' => $selectedDevice['id']]) }}">
                 @csrf
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                <div class="simulasi-form-grid">
                     <div class="modal-form-group">
                         <label>pH Air (5–11)</label>
                         <input type="number" step="0.01" min="5" max="11" name="ph" class="modal-form-input" value="{{ $selectedDevice['ph_raw'] }}" required>
@@ -257,10 +621,10 @@
             <div>
                 <h1 class="wadah-main-title">
                     @if ($isTeknisi)
-                        Manajemen Perangkat Wadah
+                        <span>Manajemen Perangkat Wadah</span>
                         <span class="badge-role-pill">TEKNISI</span>
                     @else
-                        Perangkat Saya
+                        <span>Perangkat Saya</span>
                         <span class="badge-role-pill">NELAYAN</span>
                     @endif
                 </h1>
@@ -304,10 +668,10 @@
             <div class="whc-content">
                 <h3>
                     @if ($isTeknisi)
-                        Manajemen Perangkat Wadah Tambak
+                        <span>Manajemen Perangkat Wadah Tambak</span>
                         <span class="badge-role-lime">TEKNISI</span>
                     @else
-                        Perangkat Saya (Wadah Budidaya)
+                        <span>Perangkat Saya (Wadah Budidaya)</span>
                         <span class="badge-role-lime">NELAYAN</span>
                     @endif
                 </h3>

@@ -101,10 +101,6 @@
                             <i class="bi bi-grid-fill"></i>
                             <span>Dashboard Wadah</span>
                         </a>
-                        <a href="{{ route('inferensi-fuzzy', $devParam) }}" class="menu-item {{ request()->routeIs('inferensi-fuzzy') ? 'active' : '' }}">
-                            <i class="bi bi-water"></i>
-                            <span>Analisis Kualitas Air</span>
-                        </a>
                         <a href="{{ route('riwayat-sensor', $devParam) }}" class="menu-item {{ request()->routeIs('riwayat-sensor') ? 'active' : '' }}">
                             <i class="bi bi-file-earmark-text"></i>
                             <span>Riwayat &amp; Laporan</span>
@@ -117,14 +113,6 @@
                     </nav>
                 </div>
 
-                {{-- Tampilan App Android (PWA) sesuai Figma --}}
-                <a href="{{ route('mobile-app', $devParam) }}" class="sidebar-pwa-preview-btn {{ request()->routeIs('mobile-app') ? 'active' : '' }}">
-                    <i class="bi bi-phone"></i>
-                    <div>
-                        <span>Tampilan App</span>
-                        <span>Android (PWA)</span>
-                    </div>
-                </a>
 
                 {{-- KENDALI & INFERENSI --}}
                 <div class="sidebar-nav-group">
@@ -200,14 +188,6 @@
                         </a>
                     </nav>
                 </div>
-
-                <a href="{{ route('mobile-app') }}" class="sidebar-pwa-preview-btn {{ request()->routeIs('mobile-app') ? 'active' : '' }}">
-                    <i class="bi bi-phone"></i>
-                    <div>
-                        <span>Tampilan App</span>
-                        <span>Android (PWA)</span>
-                    </div>
-                </a>
             @endif
         </div>
 

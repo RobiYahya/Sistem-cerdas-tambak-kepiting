@@ -274,7 +274,7 @@ class MqttAlertService
                         $results[] = "Telegram Gagal ({$desc})";
                     }
                 } catch (\Throwable $e) {
-                    Log::warning('Telegram send failed: ' . $e->getMessage());
+                    Log::warning('Telegram send failed: ' . str_replace($botToken, '***', $e->getMessage()));
                     $results[] = 'Telegram Error Koneksi';
                 }
             } else {
