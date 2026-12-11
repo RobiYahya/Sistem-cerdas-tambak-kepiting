@@ -50,18 +50,29 @@ class IoTApiController extends Controller
         $jerigen = $this->authenticateNode($request, $kodeUnit);
 
         $raw = $request->validate([
-            'ph'               => 'required|numeric',
-            'salinitas'        => 'required|numeric',
-            'do'               => 'required|numeric',
-            'suhu'             => 'required|numeric',
-            'kekeruhan'        => 'required|numeric',
-            'level_air'        => 'required|numeric',
+            'ph'        => 'nullable|numeric',
+            'salinitas' => 'nullable|numeric',
+            'do'        => 'nullable|numeric',
+            'suhu'      => 'nullable|numeric',
+            'kekeruhan' => 'nullable|numeric',
+            'level_air' => 'nullable|numeric',
             'rssi'             => 'nullable|integer|between:-120,0',
             'uptime_detik'     => 'nullable|integer|min:0',
             'firmware_version' => 'nullable|string|max:40',
             'edge_fuzzy'       => 'nullable|array',
         ]);
+        // Mode uji sensor tunggal: sensor yang tidak dikirim diisi nilai normal bawaan
+        $kunciSensor = ['ph', 'salinitas', 'do', 'suhu', 'kekeruhan', 'level_air'];
+        $nilaiNormal = ['ph' => 7.80, 'salinitas' => 26.4, 'do' => 6.10,
+                        'suhu' => 28.6, 'kekeruhan' => 18.0, 'level_air' => 82.0];
 
+        if (collect($kunciSensor)->every(fn ($k) => ! isset($raw[$k]))) {
+            return response()->json(['ok' => false, 'message' => 'Kirim minimal satu nilai sensor.'], 422);
+        }
+        foreach ($kunciSensor as $k) {
+            $raw[$k] = $raw[$k] ?? $nilaiNormal[$k];
+        }
+        
         // 1. Deteksi Kerusakan / Probe Sensor Terlepas (IoT Sensor Fault Guard)
         $faults = [];
         if ((float) $raw['suhu'] <= -50.0 || (float) $raw['suhu'] >= 84.5) {
