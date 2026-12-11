@@ -26,6 +26,7 @@ class MobilePwaController extends Controller
         $selectedModel = $shared['selectedModel'];
 
         $log = $selectedModel?->latestSensorLog;
+        $belumAdaData = ! $log;
         $inputs = [
             'ph'        => $log ? (float) $log->nilai_ph : 7.80,
             'salinitas' => $log ? (float) $log->salinitas_ppt : 26.4,

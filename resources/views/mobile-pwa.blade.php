@@ -81,6 +81,11 @@
         </div>
 
         <div class="mpwa-body">
+            @if (!empty($belumAdaData))
+                <div style="background:#fff3cd;color:#7a5b00;padding:8px 10px;border-radius:8px;font-size:12px;margin-bottom:8px;">
+                    Belum ada data dari perangkat. Angka di bawah hanya contoh.
+                </div>
+            @endif
             @if (!empty($devices) && count($devices) > 1)
                 <select class="mpwa-unit-select" onchange="window.location.href='{{ route('mobile-app') }}?standalone=1&device=' + encodeURIComponent(this.value)" aria-label="Pilih Unit Jerigen">
                     @foreach ($devices as $dv)
@@ -275,6 +280,31 @@ document.addEventListener('DOMContentLoaded', function () {
             singleTabs.style.display = isSingle ? 'grid' : 'none';
         }
     }
+
+        // Refresh tiap 60 dtk, kecuali di layar Kontrol, tab tersembunyi, atau offline
+    setInterval(function () {
+        const aktif = document.querySelector('.mpwa-phone.mpwa-screen-active');
+        const layar = aktif ? aktif.dataset.phoneScreen : null;
+        if (layar === 'kontrol' || document.hidden || !navigator.onLine) return;
+        location.reload();
+    }, 60000);
+
+    // Pita offline + nonaktifkan tombol kontrol
+    const bar = document.createElement('div');
+    bar.textContent = 'Offline — data tidak diperbarui';
+    bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:9999;' +
+        'background:#b00020;color:#fff;text-align:center;padding:6px;font-size:13px;';
+    document.body.appendChild(bar);
+
+    function syncOnline() {
+        const off = !navigator.onLine;
+        bar.style.display = off ? 'block' : 'none';
+        document.querySelectorAll('.mpwa-mini-toggle, .mpwa-mode-switch-btn')
+            .forEach(function (b) { b.disabled = off; b.style.opacity = off ? '0.5' : ''; });
+    }
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    syncOnline();
 
     viewBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {

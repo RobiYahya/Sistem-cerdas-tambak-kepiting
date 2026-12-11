@@ -1,10 +1,16 @@
-const CACHE_NAME = 'aquacrab-pwa-v2.5';
+const CACHE_NAME = 'aquacrab-pwa-v2.6';
 const STATIC_ASSETS = [
     '/offline.html',
     '/manifest.json',
+    '/css/app.css',
     '/css/aquacrab.css',
     '/css/figma-pages.css',
     '/css/login.css',
+    '/css/inferensi-fuzzy.css',
+    '/js/dashboard.js',
+    '/js/kontrol-aktuator.js',
+    '/js/riwayat-sensor.js',
+    '/js/login.js',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
     '/icons/apple-touch-icon.png',
@@ -41,21 +47,12 @@ self.addEventListener('fetch', function (event) {
 
     // Navigasi halaman HTML: Network-First agar data telemetri & CSRF token selalu segar
     if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-        event.respondWith(
-            fetch(req)
-                .then(function (networkResp) {
-                    const clone = networkResp.clone();
-                    caches.open(CACHE_NAME).then(function (c) { c.put(req, clone); });
-                    return networkResp;
-                })
-                .catch(function () {
-                    return caches.match(req).then(function (cached) {
-                        return cached || caches.match('/offline.html');
-                    });
-                })
-        );
-        return;
-    }
+    event.respondWith(
+        fetch(req).catch(function () { return caches.match('/offline.html'); })
+    );
+    return;
+}
+    
 
     // Aset statis lokal (CSS, JS, Ikon): Stale-While-Revalidate untuk kecepatan instan di HP
     event.respondWith(
