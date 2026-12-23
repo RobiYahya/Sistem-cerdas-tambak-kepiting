@@ -65,7 +65,18 @@ class IoTApiController extends Controller
             'edge_fuzzy.aturan_aktif' => 'nullable|array|max:68',
             'edge_fuzzy.aturan_aktif.*' => 'required|string|regex:/\A(?:R(?:[1-9]|[1-4][0-9]|5[0-4])|A(?:[1-9]|1[0-4]))\z/',
         ]);
+        // Mode uji sensor tunggal: sensor yang tidak dikirim diisi nilai normal bawaan
+        $kunciSensor = ['ph', 'salinitas', 'do', 'suhu', 'kekeruhan', 'level_air'];
+        $nilaiNormal = ['ph' => 7.80, 'salinitas' => 26.4, 'do' => 6.10,
+                        'suhu' => 28.6, 'kekeruhan' => 18.0, 'level_air' => 82.0];
 
+        if (collect($kunciSensor)->every(fn ($k) => ! isset($raw[$k]))) {
+            return response()->json(['ok' => false, 'message' => 'Kirim minimal satu nilai sensor.'], 422);
+        }
+        foreach ($kunciSensor as $k) {
+            $raw[$k] = $raw[$k] ?? $nilaiNormal[$k];
+        }
+        
         // 1. Deteksi Kerusakan / Probe Sensor Terlepas (IoT Sensor Fault Guard)
         $faults = [];
         if ((float) $raw['suhu'] <= -50.0 || (float) $raw['suhu'] >= 84.5) {
