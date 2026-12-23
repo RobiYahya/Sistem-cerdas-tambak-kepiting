@@ -1,0 +1,14 @@
+[Unit]
+Description=AquaCrab Laravel scheduler
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=aquacrab
+Group=aquacrab
+WorkingDirectory=/srv/aquacrab/current
+ExecStart=/usr/bin/php8.4 artisan schedule:run --no-interaction
+TimeoutStartSec=60
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes

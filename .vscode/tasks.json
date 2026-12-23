@@ -1,0 +1,26 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "AquaCrab: Start prototipe",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/start-dev.ps1"],
+            "problemMatcher": []
+        },
+        {
+            "label": "AquaCrab: Cek sistem",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/check-system.ps1"],
+            "problemMatcher": []
+        },
+        {
+            "label": "AquaCrab: Stop prototipe",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/stop-dev.ps1"],
+            "problemMatcher": []
+        }
+    ]
+}

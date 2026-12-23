@@ -1,58 +1,22 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AquaCrab
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Proyek PBL Politeknik Negeri Batam (PBLIF3-PC02) untuk pemantauan kualitas air budidaya kepiting bakau. ESP32 mengirim telemetri melalui MQTT ke aplikasi Laravel.
 
-## About Laravel
+- **ESP32 baru + sensor suhu DS18B20 di D4** — ikuti [panduan dua jendela VS Code](PANDUAN-ESP32.md) atau [buka versi PDF](output/pdf/Panduan-ESP32-AquaCrab.pdf).
+- **Alat tim Elektro (ESP32 + STM32)** — ikuti [panduan PlatformIO dan letak kode MQTT](PANDUAN-ELEKTRO.md) atau [buka versi PDF](output/pdf/AquaCrab-Elektro.pdf).
+- **Simulasi dan perintah PowerShell** — buka [panduan uji MQTT](PANDUAN-MQTT.md).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- `firmware/esp32-stm32` menerima pH dan kekeruhan dari STM32 melalui UART dan mengirimkan telemetri ke server MQTT.
+- `firmware/esp32-ds18b20` adalah proyek terpisah untuk pengukuran suhu melalui GPIO4.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Akun dan sesi lokal
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Gunakan database MySQL proyek yang sudah ada. Di `.env`, atur `APP_ENV=local`, tambahkan `teknisi@gmail.com` ke `AQUACRAB_TECHNICIAN_EMAILS` dan isi `AQUACRAB_LOCAL_SEED_PASSWORD`. Jangan simpan kata sandi di Git.
 
-## Learning Laravel
+Jalankan `php artisan migrate --seed` untuk memasang migrasi yang tertunda dan membuat akun yang belum ada. Jika tabel sudah lengkap, cukup jalankan `php artisan db:seed`. Seeder lokal membuat akun Teknisi (`teknisi@gmail.com`) dan Nelayan (`penambak@gmail.com`) tanpa mengganti kata sandi lama, memindahkan perangkat, atau menambahkan data sensor contoh.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**Perhatian.** `php artisan migrate:fresh --seed` menghapus semua tabel sebelum membuatnya kembali. Data perangkat, riwayat sensor, akun lama, serta sesi akan hilang. Gunakan hanya jika memang ingin mengosongkan database.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Skema AquaCrab untuk instalasi baru sudah digabung ke `2026_11_01_000003_create_aquacrab_tables`. Jika database lama sudah menjalankan `complete_aquacrab_schema`, tidak perlu reset. Jika baru menjalankan migrasi awal, Laravel tidak akan mengulang file yang sudah tercatat. Lengkapi skema dari versi sebelumnya sebelum memperbarui aplikasi. Riwayat rollback migrasi lama tetap membutuhkan file dari versi tersebut.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
-```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Dengan `SESSION_DRIVER=database`, `SESSION_LIFETIME=10080` dan `SESSION_EXPIRE_ON_CLOSE=false`, sesi web dan PWA bertahan selama tujuh hari sejak aktivitas terakhir. Gunakan alamat situs yang sama saat membuka web dan memasang PWA. Jika browser dan PWA menyimpan cookie secara terpisah, masuk sekali di masing-masing aplikasi. Tekan **Keluar** setelah memakai perangkat bersama.

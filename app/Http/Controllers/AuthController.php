@@ -2,60 +2,66 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function profile(Request $request): View
     {
-        if (session('is_logged_in', false)) {
-            return redirect()->route('dashboard');
-        }
-
-        return view('login');
+        return view('profil', $this->buildSharedContext($request));
     }
 
-    public function login(Request $request)
+    public function showLogin(Request $request): View|RedirectResponse
     {
-        $username = strtolower(trim((string) $request->input('username', '')));
-        $role = session('user_role', 'teknisi');
+        return $request->user()?->aquaCrabRole()
+            ? redirect()->route('perangkat.index')
+            : view('login');
+    }
 
-        if ($username !== '') {
-            if (str_contains($username, 'nelayan') || str_contains($username, 'robi') || str_contains($username, 'petambak')) {
-                $role = 'nelayan';
-            } elseif (str_contains($username, 'admin') || str_contains($username, 'teknisi') || str_contains($username, 'operator')) {
-                $role = 'teknisi';
-            }
-        }
-
-        session([
-            'is_logged_in' => true,
-            'user_role'    => $role,
-            'username'     => $username ?: ($role === 'teknisi' ? 'operator_tambak' : 'pak_robi_nelayan'),
-            'has_device'   => true,
+    public function login(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'username' => ['required', 'email', 'max:254'],
+            'password' => ['required', 'string', 'max:4096'],
         ]);
 
-        return redirect()->route('dashboard');
+        $email = strtolower(trim($credentials['username']));
+        $legacyAccount = in_array($email, [
+            'budi.santoso@aquacrab.io', 'robi.petambak@aquacrab.io',
+        ], true);
+
+        if ((! $legacyAccount || app()->environment('testing'))
+            && Auth::attempt(['email' => $email, 'password' => $credentials['password']])
+            && $request->user()?->aquaCrabRole()) {
+            $request->session()->regenerate();
+            $request->session()->forget('selected_device_id');
+            $request->session()->put('last_user_activity', now()->timestamp);
+
+            return redirect()->intended(route('perangkat.index'));
+        }
+
+        Auth::logout();
+
+        return back()->withErrors(['username' => 'Email atau kata sandi tidak valid.'])->withInput($request->only('username'));
     }
 
-    public function switchRole(Request $request)
+    public function sessionStatus(Request $request): Response
     {
-        $currentRole = session('user_role', 'teknisi');
-        $newRole = ($currentRole === 'teknisi') ? 'nelayan' : 'teknisi';
+        // A different session can be active after switching accounts in another tab.
+        $sameSession = hash_equals($request->session()->token(), (string) $request->header('X-CSRF-TOKEN'));
 
-        session([
-            'user_role' => $newRole,
-            'username'  => $newRole === 'teknisi' ? 'operator_tambak' : 'pak_robi_nelayan',
-        ]);
-
-        $roleLabel = ($newRole === 'teknisi') ? 'Teknisi / Admin' : 'Nelayan (Pembudidaya)';
-
-        return redirect()->back()->with('pesan_sukses', "Beralih peran menjadi {$roleLabel}. Menu dan hak akses telah disesuaikan.");
+        return response()->noContent($sameSession ? 204 : 409);
     }
 
-    public function logout()
+    public function logout(Request $request): RedirectResponse
     {
-        session()->flush();
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('login');
     }

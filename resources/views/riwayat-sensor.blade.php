@@ -5,17 +5,21 @@
 @section('content')
 
 @php
-    $unitCode = $selectedDevice['id'] ?? 'AQ-BOX-A1';
-    $unitName = $selectedDevice['nama'] ?? 'Unit 01 — Jerigen Bioreaktor 20L A1';
+    $unitCode = $selectedDevice['id'] ?? null;
+    $temperatureOnly = $selectedModel?->sensor_profile === 'ds18b20';
+    $unitName = $selectedDevice['nama'] ?? null;
 @endphp
 
 @include('partials.wadah-page-header', [
     'breadcrumbCurrent' => 'Riwayat dan Laporan',
     'pageTitle'         => 'Riwayat dan Laporan',
-    'pageSubtitle'      => "Log data telemetri historis {$unitName} dengan filter rentang waktu, ekspor CSV, dan unduh laporan berkala.",
-    'switchRoute'       => 'riwayat-sensor',
+    'pageSubtitle'      => 'Lihat pembacaan, pilih periode, dan simpan laporan.',
 ])
 
+@if ($unitCode === null)
+    @include('partials.module-empty', ['title' => 'Belum ada perangkat', 'description' => 'Tambahkan perangkat untuk mulai mencatat pembacaan.'])
+    <a class="fz-btn-outline-green" href="{{ route('perangkat.create') }}">Tambah Perangkat</a>
+@else
 {{-- 1. TOOLBAR RENTANG WAKTU GRAFIK --}}
 <section class="riwayat-subcard-header">
     <div class="rsh-left">
@@ -25,10 +29,9 @@
 
     <div class="rsh-actions">
         <div class="rsh-range-pills" id="timeRangeFilter">
-            <button type="button" class="rsh-pill" data-range="1h">1 Jam</button>
-            <button type="button" class="rsh-pill active" data-range="24h">24 Jam</button>
-            <button type="button" class="rsh-pill" data-range="7d">7 Hari</button>
-            <button type="button" class="rsh-pill" data-range="30d">30 Hari</button>
+            @foreach (['1h' => '1 jam', '24h' => '24 jam', '7d' => '7 hari', '30d' => '30 hari'] as $period => $label)
+                <a class="rsh-pill {{ $chartRange === $period ? 'active' : '' }}" @if ($chartRange === $period) aria-current="true" @endif href="{{ request()->fullUrlWithQuery(['range' => $period, 'events_page' => null]) }}">{{ $label }}</a>
+            @endforeach
         </div>
     </div>
 </section>
@@ -37,91 +40,114 @@
 <section class="riwayat-chart-card">
     <div class="rcc-head">
         <div class="rcc-info">
-            <h3 class="rcc-title" id="rccTitle">Dinamika Parameter Air (24 Jam Terakhir)</h3>
-            <p class="rcc-subtitle">Grafik fluktuasi multi-parameter pada {{ $unitName }}</p>
+            <h3 class="rcc-title">{{ $temperatureOnly ? 'Tren suhu air' : 'Tren parameter air' }}</h3>
+            <p class="rcc-subtitle">Perubahan nilai sensor selama periode yang dipilih</p>
         </div>
 
         <div class="rcc-legend">
-            <span class="rcc-legend-item"><i class="legend-dot" style="background:#22c55e;"></i> pH</span>
-            <span class="rcc-legend-item"><i class="legend-dot" style="background:#0284c7;"></i> DO (mg/L)</span>
             <span class="rcc-legend-item"><i class="legend-dot" style="background:#ea580c;"></i> Suhu (°C)</span>
-            <span class="rcc-legend-item"><i class="legend-dot" style="background:#8b5cf6;"></i> Salinitas (ppt)</span>
-            <span class="rcc-legend-item"><i class="legend-dot" style="background:#eab308;"></i> Kekeruhan (NTU)</span>
-            <span class="rcc-legend-item"><i class="legend-dot" style="background:#06b6d4;"></i> Level Air (%)</span>
+            @if (! $temperatureOnly)
+                <span class="rcc-legend-item"><i class="legend-dot" style="background:#22c55e;"></i> pH</span>
+                <span class="rcc-legend-item"><i class="legend-dot" style="background:#0284c7;"></i> DO (mg/L)</span>
+                <span class="rcc-legend-item"><i class="legend-dot" style="background:#8b5cf6;"></i> Salinitas (ppt)</span>
+                <span class="rcc-legend-item"><i class="legend-dot" style="background:#eab308;"></i> Kekeruhan (NTU)</span>
+                <span class="rcc-legend-item"><i class="legend-dot" style="background:#06b6d4;"></i> Level Air (%)</span>
+            @endif
         </div>
     </div>
 
+    @if ($chartData['labels'] === [])
+        @include('partials.module-empty', ['title' => 'Tidak ada pembacaan pada periode ini', 'description' => 'Pilih rentang lain untuk melihat tren sensor.'])
+    @else
     <div class="rcc-canvas-wrap">
         <canvas id="chartRiwayatDinamika" height="220"></canvas>
     </div>
-
-    <div class="rcc-x-axis-labels">
-        <span>Mulai Periode</span>
-        <span>Tengah Periode</span>
-        <span>Sekarang</span>
-    </div>
+    @endif
+    @if ($chartData['events'] !== [])
+        <details class="release-disclosure" id="pager-events" @if (request()->has('events_page')) open @endif>
+            <summary>Penanda ungu · {{ $chartEvents->total() }} kejadian aktuator terkonfirmasi</summary>
+            @if ($chartEvents->total() > count($chartData['events']))
+                <p>Grafik menandai {{ count($chartData['events']) }} kejadian terbaru. Daftar ini mencakup seluruh periode grafik.</p>
+            @endif
+            <ul class="release-events">
+                @foreach ($chartEvents as $event)
+                    <li>{{ $event['label'] }} WIB · {{ $event['actuator'] }} · {{ $event['action'] }}</li>
+                @endforeach
+            </ul>
+            <x-pager :rows="$chartEvents" label="Halaman penanda grafik" />
+        </details>
+    @endif
 </section>
 
 {{-- 3. 3 TAB JENIS RIWAYAT (SESUAI FIGMA 1:325) --}}
-<div class="rw-history-tabs" id="historyTypeTabs">
-    <button type="button" class="rw-htab {{ $activeTab === 'parameter' ? 'active' : '' }}" data-tab="parameter">
-        <i class="bi bi-bar-chart-line"></i>
-        <span>Riwayat Parameter Air</span>
-    </button>
-    <button type="button" class="rw-htab {{ $activeTab === 'fuzzy' ? 'active' : '' }}" data-tab="fuzzy">
-        <i class="bi bi-file-earmark-text"></i>
-        <span>Riwayat Inferensi Fuzzy</span>
-    </button>
-    <button type="button" class="rw-htab {{ $activeTab === 'aktuator' ? 'active' : '' }}" data-tab="aktuator">
-        <i class="bi bi-sliders"></i>
-        <span>Riwayat Aktuator</span>
-    </button>
-</div>
+@if (! $temperatureOnly)
+<nav class="rw-history-tabs" aria-label="Jenis riwayat">
+    @foreach (['parameter' => 'Parameter Air', 'fuzzy' => 'Inferensi Fuzzy', 'aktuator' => 'Aktuator'] as $tab => $label)
+        <a href="{{ request()->fullUrlWithQuery(['tab' => $tab, 'page' => 1]) }}"
+           class="rw-htab {{ $activeTab === $tab ? 'active' : '' }}" @if ($activeTab === $tab) aria-current="page" @endif>{{ $label }}</a>
+    @endforeach
+</nav>
+@endif
 
 {{-- 4. KARTU TABEL RIWAYAT & EKSPOR --}}
-<section class="card-table">
+<section class="card-table" id="pager-history">
     <div class="card-table-head">
         <div>
-            <h2 id="tableSectionTitle">Riwayat Parameter Air</h2>
+            <h2>{{ match ($activeTab) {
+                'fuzzy' => 'Riwayat Inferensi Fuzzy',
+                'aktuator' => 'Riwayat Aktuator',
+                default => $temperatureOnly ? 'Riwayat Suhu Air' : 'Riwayat Parameter Air',
+            } }}</h2>
             <p>{{ $totalEntri }} data tercatat &bull; {{ $tanggal }}</p>
         </div>
 
         <div class="card-head-actions">
             <form method="GET" action="{{ route('riwayat-sensor') }}" class="riwayat-filters-inline" id="formFilterTanggal">
                 <input type="hidden" name="device" value="{{ $unitCode }}">
+                <input type="hidden" name="range" value="{{ $chartRange }}">
+                <input type="hidden" name="tab" value="{{ $activeTab }}">
                 <div class="date-box" id="boxStartDate">
-                    <span class="date-tag">FROM</span>
-                    <input type="date" name="start_date" value="{{ $startDate }}" id="filterStartDate" aria-label="Tanggal Awal" onchange="this.form.submit()">
-                    <i class="bi bi-calendar3"></i>
+                    <span class="date-tag">Mulai</span>
+                    <input type="date" name="start_date" value="{{ $startDate }}" id="filterStartDate" aria-label="Tanggal awal">
                 </div>
 
                 <div class="date-box" id="boxEndDate">
-                    <span class="date-tag">TO</span>
-                    <input type="date" name="end_date" value="{{ $endDate }}" id="filterEndDate" aria-label="Tanggal Akhir" onchange="this.form.submit()">
-                    <i class="bi bi-calendar3"></i>
+                    <span class="date-tag">Akhir</span>
+                    <input type="date" name="end_date" value="{{ $endDate }}" id="filterEndDate" aria-label="Tanggal akhir">
                 </div>
 
-                <button type="button" class="btn-rsh-csv" id="btnUnduhCsv"
-                        data-url="{{ route('riwayat-sensor.csv') }}"
-                        data-device="{{ $unitCode }}">
+                <button type="submit" class="btn-rsh-csv">Terapkan</button>
+                <button type="submit" class="btn-rsh-csv" formaction="{{ route('riwayat-sensor.csv') }}">
                     <i class="bi bi-download"></i>
                     <span>Ekspor CSV</span>
                 </button>
 
-                <button type="button" class="btn-rsh-pdf" id="btnUnduhPdf"
-                        data-url="{{ route('riwayat-sensor.pdf') }}"
-                        data-device="{{ $unitCode }}">
+                <button type="submit" class="btn-rsh-pdf" formaction="{{ route('riwayat-sensor.pdf') }}" formtarget="_blank">
                     <i class="bi bi-file-earmark-text"></i>
-                    <span>Unduh Laporan PDF</span>
+                    <span>Cetak PDF</span>
                 </button>
             </form>
 
-            <span class="badge-entri">{{ $totalEntri }} entri</span>
         </div>
     </div>
 
     {{-- TAB 1: RIWAYAT PARAMETER AIR --}}
     <div class="rw-tab-panel" id="panel-parameter" style="{{ $activeTab === 'parameter' ? '' : 'display:none;' }}">
+        @if ($temperatureOnly && count($readings))
+            <table class="temperature-log">
+                <thead>
+                    <tr><th scope="col">Waktu (WIB)</th><th scope="col">Suhu air</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($readings as $r)
+                        <tr>
+                            <td>{{ $r['waktu'] }} <span>{{ $r['tanggal_format'] }}</span></td>
+                            <td><strong>{{ $r['suhu'] }} °C</strong></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @elseif (count($readings))
         <div class="table-wrap" id="tableViewContainer">
             <table class="sensor-table">
                 <thead>
@@ -139,11 +165,12 @@
                     </tr>
                 </thead>
                 <tbody id="sensorTableBody">
-                    @foreach ($readings as $index => $r)
-                        <tr class="sensor-row" data-page="{{ intdiv($index, 8) }}">
+                    @foreach ($readings as $r)
+                        <tr class="sensor-row">
                             <td class="cell-time">
                                 <span class="time-main">{{ $r['waktu'] }}</span>
                                 <span class="time-sub">{{ $r['tanggal_format'] }}</span>
+                                <span class="time-sub">{{ $r['source_label'] }}</span>
                             </td>
                             <td><strong>{{ $r['ph'] }}</strong></td>
                             <td>{{ $r['sal'] }} <small class="text-muted">ppt</small></td>
@@ -165,12 +192,13 @@
         </div>
 
         <div class="sensor-cards-container" id="cardsViewContainer">
-            @foreach ($readings as $index => $r)
-                <article class="sensor-card-mobile sensor-card-item" data-page="{{ intdiv($index, 8) }}">
+            @foreach ($readings as $r)
+                <article class="sensor-card-mobile sensor-card-item">
                     <div class="scm-head">
                         <div class="scm-time-box">
                             <span class="scm-time">{{ $r['waktu'] }}</span>
                             <span class="scm-date"><i class="bi bi-calendar3"></i> {{ $r['tanggal_format'] }}</span>
+                            <span class="scm-date">{{ $r['source_label'] }}</span>
                         </div>
                         <span class="badge-status {{ $r['status'] }}">
                             <i class="dot"></i>{{ $r['status_label'] }}
@@ -192,20 +220,12 @@
             @endforeach
         </div>
 
-        <div class="table-foot">
-            <span class="foot-info" id="footInfo">
-                Menampilkan 1&ndash;{{ min(8, $totalEntri) }} dari {{ $totalEntri }} data &bull; Halaman 1 dari {{ max(1, ceil($totalEntri / 8)) }}
-            </span>
-            <div class="riwayat-pager">
-                <button class="pg-btn" id="pgPrev" aria-label="Sebelumnya"><i class="bi bi-chevron-left"></i></button>
-                @for ($p = 0; $p < max(1, ceil($totalEntri / 8)); $p++)
-                    <button class="pg-btn {{ $p === 0 ? 'active' : '' }}" data-page="{{ $p }}">{{ $p + 1 }}</button>
-                @endfor
-                <button class="pg-btn" id="pgNext" aria-label="Berikutnya"><i class="bi bi-chevron-right"></i></button>
-            </div>
-        </div>
+        @else
+            @include('partials.module-empty', ['title' => 'Belum ada pembacaan', 'description' => 'Pilih tanggal lain atau periksa koneksi perangkat.'])
+        @endif
     </div>
 
+    @if (! $temperatureOnly)
     {{-- TAB 2: RIWAYAT INFERENSI FUZZY --}}
     <div class="rw-tab-panel" id="panel-fuzzy" style="{{ $activeTab === 'fuzzy' ? '' : 'display:none;' }}">
         <div class="table-wrap">
@@ -222,7 +242,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (array_slice($readings, 0, 15) as $r)
+                    @foreach ($readings as $r)
                         <tr>
                             <td class="cell-time">
                                 <span class="time-main">{{ $r['waktu'] }}</span>
@@ -242,6 +262,8 @@
     </div>
 
     {{-- TAB 3: RIWAYAT AKTUATOR --}}
+    @endif
+    @if (! $temperatureOnly)
     <div class="rw-tab-panel" id="panel-aktuator" style="{{ $activeTab === 'aktuator' ? '' : 'display:none;' }}">
         <div class="table-wrap">
             <table class="sensor-table">
@@ -274,7 +296,10 @@
             </table>
         </div>
     </div>
+    @endif
+    <x-pager :rows="$activeTab === 'aktuator' ? $kontrolLogs : $sensorLogs" label="Halaman riwayat" />
 </section>
+@endif
 
 @endsection
 
@@ -283,28 +308,4 @@
     window.aquacrabChartPayload = @json($chartData ?? []);
 </script>
 <script src="{{ asset('js/riwayat-sensor.js') }}?v={{ @filemtime(public_path('js/riwayat-sensor.js')) ?: time() }}"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const tabs = document.querySelectorAll('#historyTypeTabs .rw-htab');
-    const titleEl = document.getElementById('tableSectionTitle');
-    const titles = {
-        parameter: 'Riwayat Parameter Air',
-        fuzzy: 'Riwayat Inferensi Fuzzy (FIS-1 s/d FIS-4)',
-        aktuator: 'Riwayat Eksekusi & Audit Aktuator'
-    };
-
-    tabs.forEach(btn => {
-        btn.addEventListener('click', function () {
-            tabs.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            const target = this.dataset.tab;
-            ['parameter', 'fuzzy', 'aktuator'].forEach(k => {
-                const p = document.getElementById('panel-' + k);
-                if (p) p.style.display = (k === target) ? '' : 'none';
-            });
-            if (titleEl && titles[target]) titleEl.textContent = titles[target];
-        });
-    });
-});
-</script>
 @endpush

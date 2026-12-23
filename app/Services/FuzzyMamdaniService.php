@@ -4,6 +4,19 @@ namespace App\Services;
 
 class FuzzyMamdaniService
 {
+    /** @return array<string, array{float, float, bool}> */
+    public static function optimalRanges(): array
+    {
+        return [
+            'ph' => [7.5, 8.5, true],
+            'do' => [5.0, 8.0, true],
+            'salinitas' => [25.0, 30.0, true],
+            'suhu' => [28.0, 32.0, true],
+            'kekeruhan' => [0.0, 50.0, false],
+            'level_air' => [65.0, 90.0, true],
+        ];
+    }
+
     /**
      * Default parameter fungsi keanggotaan trapesium [a, b, c, d]
      * sesuai Tabel Parameter Fungsi Keanggotaan Variabel Masukan (Hal. 9-10 PDF).
@@ -12,81 +25,81 @@ class FuzzyMamdaniService
     {
         return [
             'ph' => [
-                'label'   => 'pH Air (Sensor pH-4502C)',
-                'short'   => 'pH',
-                'unit'    => 'pH',
-                'min'     => 5.0,
-                'max'     => 11.0,
+                'label' => 'pH Air (Sensor pH-4502C)',
+                'short' => 'pH',
+                'unit' => 'pH',
+                'min' => 5.0,
+                'max' => 11.0,
                 'optimal' => '7,5 – 8,5',
-                'sets'    => [
-                    'Asam'   => [5.0, 5.0, 6.8, 7.5],
+                'sets' => [
+                    'Asam' => [5.0, 5.0, 6.8, 7.5],
                     'Normal' => [7.2, 7.6, 8.4, 8.7],
-                    'Basa'   => [8.4, 9.0, 11.0, 11.0],
+                    'Basa' => [8.4, 9.0, 11.0, 11.0],
                 ],
             ],
             'salinitas' => [
-                'label'   => 'Salinitas (SEN0244 EC/TDS)',
-                'short'   => 'Salinitas',
-                'unit'    => 'ppt',
-                'min'     => 0.0,
-                'max'     => 40.0,
+                'label' => 'Salinitas (SEN0244 EC/TDS)',
+                'short' => 'Salinitas',
+                'unit' => 'ppt',
+                'min' => 0.0,
+                'max' => 40.0,
                 'optimal' => '25 – 30 ppt',
-                'sets'    => [
-                    'Rendah'  => [0.0, 0.0, 10.0, 20.0],
+                'sets' => [
+                    'Rendah' => [0.0, 0.0, 10.0, 20.0],
                     'Optimal' => [15.0, 22.0, 30.0, 33.0],
-                    'Tinggi'  => [30.0, 35.0, 40.0, 40.0],
+                    'Tinggi' => [30.0, 35.0, 40.0, 40.0],
                 ],
             ],
             'do' => [
-                'label'   => 'Oksigen Terlarut / DO (Gravity DO)',
-                'short'   => 'DO',
-                'unit'    => 'mg/L',
-                'min'     => 0.0,
-                'max'     => 12.0,
+                'label' => 'Oksigen Terlarut / DO (Gravity DO)',
+                'short' => 'DO',
+                'unit' => 'mg/L',
+                'min' => 0.0,
+                'max' => 12.0,
                 'optimal' => '5 – 8 mg/L',
-                'sets'    => [
+                'sets' => [
                     'Rendah' => [0.0, 0.0, 3.0, 5.0],
-                    'Cukup'  => [4.0, 5.0, 8.0, 9.0],
+                    'Cukup' => [4.0, 5.0, 8.0, 9.0],
                     'Tinggi' => [8.0, 9.0, 12.0, 12.0],
                 ],
             ],
             'suhu' => [
-                'label'   => 'Suhu Air (DS18B20 Waterproof)',
-                'short'   => 'Suhu',
-                'unit'    => '°C',
-                'min'     => 20.0,
-                'max'     => 40.0,
+                'label' => 'Suhu Air (DS18B20 Waterproof)',
+                'short' => 'Suhu',
+                'unit' => '°C',
+                'min' => 20.0,
+                'max' => 40.0,
                 'optimal' => '28 – 32 °C',
-                'sets'    => [
-                    'Dingin'  => [20.0, 20.0, 25.0, 28.0],
+                'sets' => [
+                    'Dingin' => [20.0, 20.0, 25.0, 28.0],
                     'Optimal' => [26.0, 28.0, 32.0, 33.0],
-                    'Panas'   => [32.0, 34.0, 40.0, 40.0],
+                    'Panas' => [32.0, 34.0, 40.0, 40.0],
                 ],
             ],
             'kekeruhan' => [
-                'label'   => 'Kekeruhan (SEN0189 Turbidity)',
-                'short'   => 'Kekeruhan',
-                'unit'    => 'NTU',
-                'min'     => 0.0,
-                'max'     => 300.0,
+                'label' => 'Kekeruhan (SEN0189 Turbidity)',
+                'short' => 'Kekeruhan',
+                'unit' => 'NTU',
+                'min' => 0.0,
+                'max' => 300.0,
                 'optimal' => '< 50 NTU',
-                'sets'    => [
-                    'Jernih'       => [0.0, 0.0, 30.0, 60.0],
-                    'Keruh'        => [40.0, 80.0, 150.0, 180.0],
+                'sets' => [
+                    'Jernih' => [0.0, 0.0, 30.0, 60.0],
+                    'Keruh' => [40.0, 80.0, 150.0, 180.0],
                     'Sangat Keruh' => [150.0, 200.0, 300.0, 300.0],
                 ],
             ],
             'level_air' => [
-                'label'   => 'Level Air (JSN-SR04T Ultrasonik)',
-                'short'   => 'Level Air',
-                'unit'    => '%',
-                'min'     => 0.0,
-                'max'     => 100.0,
+                'label' => 'Level Air (JSN-SR04T Ultrasonik)',
+                'short' => 'Level Air',
+                'unit' => '%',
+                'min' => 0.0,
+                'max' => 100.0,
                 'optimal' => '65 – 90 %',
-                'sets'    => [
+                'sets' => [
                     'Rendah' => [0.0, 0.0, 40.0, 60.0],
                     'Normal' => [50.0, 65.0, 90.0, 95.0],
-                    'Penuh'  => [90.0, 95.0, 100.0, 100.0],
+                    'Penuh' => [90.0, 95.0, 100.0, 100.0],
                 ],
             ],
         ];
@@ -98,9 +111,9 @@ class FuzzyMamdaniService
     public static function subFisOutputSets(): array
     {
         return [
-            'Buruk'  => [0.0, 0.0, 25.0, 45.0],
+            'Buruk' => [0.0, 0.0, 25.0, 45.0],
             'Sedang' => [30.0, 48.0, 62.0, 80.0],
-            'Baik'   => [65.0, 80.0, 100.0, 100.0],
+            'Baik' => [65.0, 80.0, 100.0, 100.0],
         ];
     }
 
@@ -110,9 +123,9 @@ class FuzzyMamdaniService
     public static function skaOutputSets(): array
     {
         return [
-            'Buruk'       => [0.0, 0.0, 15.0, 30.0],
+            'Buruk' => [0.0, 0.0, 15.0, 30.0],
             'Kurang Baik' => [20.0, 35.0, 45.0, 55.0],
-            'Baik'        => [45.0, 58.0, 72.0, 82.0],
+            'Baik' => [45.0, 58.0, 72.0, 82.0],
             'Sangat Baik' => [75.0, 88.0, 100.0, 100.0],
         ];
     }
@@ -244,6 +257,10 @@ class FuzzyMamdaniService
      */
     public function defuzzifyCentroid(array $clippedConsequents, array $outputSets, float $step = 0.5): array
     {
+        if (! is_finite($step) || $step < 0.01 || $step > 100.0) {
+            throw new \InvalidArgumentException('Centroid step must be between 0.01 and 100.');
+        }
+
         $num = 0.0;
         $den = 0.0;
         $curve = [];
@@ -271,7 +288,8 @@ class FuzzyMamdaniService
 
         return [
             'centroid' => $centroid,
-            'curve'    => $curve,
+            'curve' => $curve,
+            'valid' => $den > 0.0,
         ];
     }
 
@@ -289,6 +307,7 @@ class FuzzyMamdaniService
         if ($score < 82.0) {
             return 'Baik';
         }
+
         return 'Sangat Baik';
     }
 
@@ -302,8 +321,13 @@ class FuzzyMamdaniService
             foreach ($customSets as $paramKey => $sets) {
                 if (isset($config[$paramKey]['sets']) && is_array($sets)) {
                     foreach ($sets as $setName => $abcd) {
-                        if (isset($config[$paramKey]['sets'][$setName]) && count($abcd) === 4) {
-                            $config[$paramKey]['sets'][$setName] = array_values(array_map('floatval', $abcd));
+                        if (isset($config[$paramKey]['sets'][$setName]) && is_array($abcd) && count($abcd) === 4
+                            && count(array_filter($abcd, 'is_numeric')) === 4) {
+                            $values = array_values(array_map('floatval', $abcd));
+                            if (count(array_filter($values, 'is_finite')) === 4
+                                && $values[0] <= $values[1] && $values[1] <= $values[2] && $values[2] <= $values[3]) {
+                                $config[$paramKey]['sets'][$setName] = $values;
+                            }
                         }
                     }
                 }
@@ -311,10 +335,10 @@ class FuzzyMamdaniService
         }
 
         $crisp = [
-            'ph'        => max(5.0, min(11.0, (float) ($inputs['ph'] ?? 7.80))),
+            'ph' => max(5.0, min(11.0, (float) ($inputs['ph'] ?? 7.80))),
             'salinitas' => max(0.0, min(40.0, (float) ($inputs['salinitas'] ?? 26.4))),
-            'do'        => max(0.0, min(12.0, (float) ($inputs['do'] ?? 6.10))),
-            'suhu'      => max(20.0, min(40.0, (float) ($inputs['suhu'] ?? 28.6))),
+            'do' => max(0.0, min(12.0, (float) ($inputs['do'] ?? 6.10))),
+            'suhu' => max(20.0, min(40.0, (float) ($inputs['suhu'] ?? 28.6))),
             'kekeruhan' => max(0.0, min(300.0, (float) ($inputs['kekeruhan'] ?? 18.0))),
             'level_air' => max(0.0, min(100.0, (float) ($inputs['level_air'] ?? 82.0))),
         ];
@@ -326,10 +350,10 @@ class FuzzyMamdaniService
             $mu[$key] = [];
             $activeParts = [];
             foreach ($meta['sets'] as $term => $abcd) {
-                $deg = round($this->trapmf($crisp[$key], $abcd), 3);
+                $deg = $this->trapmf($crisp[$key], $abcd);
                 $mu[$key][$term] = $deg;
                 if ($deg > 0) {
-                    $activeParts[] = $term . ' ' . number_format($deg, 2, ',', '.');
+                    $activeParts[] = $term.' '.number_format($deg, 2, ',', '.');
                 }
             }
             $fuzzSummary[$key] = implode(' · ', $activeParts) ?: 'Di luar rentang';
@@ -345,10 +369,10 @@ class FuzzyMamdaniService
             if ($alpha > 0.0) {
                 $clipIk[$r['out']] = max($clipIk[$r['out']], $alpha);
                 $activeRules[] = [
-                    'id'        => $r['id'],
-                    'kelompok'  => 'FIS-1 Kimiawi (R1–R9)',
+                    'id' => $r['id'],
+                    'kelompok' => 'FIS-1 Kimiawi (R1–R9)',
                     'anteseden' => "pH {$r['ph']} ∧ DO {$r['do']}",
-                    'alpha'     => round($alpha, 3),
+                    'alpha' => round($alpha, 3),
                     'konsekuen' => "IK = {$r['out']}",
                 ];
             }
@@ -363,10 +387,10 @@ class FuzzyMamdaniService
             if ($alpha > 0.0) {
                 $clipIo[$r['out']] = max($clipIo[$r['out']], $alpha);
                 $activeRules[] = [
-                    'id'        => $r['id'],
-                    'kelompok'  => 'FIS-2 Osmotik (R10–R18)',
+                    'id' => $r['id'],
+                    'kelompok' => 'FIS-2 Osmotik (R10–R18)',
                     'anteseden' => "Salinitas {$r['salinitas']} ∧ Suhu {$r['suhu']}",
-                    'alpha'     => round($alpha, 3),
+                    'alpha' => round($alpha, 3),
                     'konsekuen' => "IO = {$r['out']}",
                 ];
             }
@@ -381,10 +405,10 @@ class FuzzyMamdaniService
             if ($alpha > 0.0) {
                 $clipIf[$r['out']] = max($clipIf[$r['out']], $alpha);
                 $activeRules[] = [
-                    'id'        => $r['id'],
-                    'kelompok'  => 'FIS-3 Fisik (R19–R27)',
+                    'id' => $r['id'],
+                    'kelompok' => 'FIS-3 Fisik (R19–R27)',
                     'anteseden' => "Kekeruhan {$r['kekeruhan']} ∧ Level Air {$r['level_air']}",
-                    'alpha'     => round($alpha, 3),
+                    'alpha' => round($alpha, 3),
                     'konsekuen' => "IF = {$r['out']}",
                 ];
             }
@@ -402,17 +426,23 @@ class FuzzyMamdaniService
             $muIf[$term] = round($this->trapmf($ifScore, $params), 3);
         }
 
+        // Kaidah utama SKPPL berlaku ketika Buruk dominan pada IK dan IO, termasuk nilai seri.
+        $bothPoor = $muIk['Buruk'] > 0 && $muIk['Buruk'] === max($muIk)
+            && $muIo['Buruk'] > 0 && $muIo['Buruk'] === max($muIo);
         $skaOutSets = self::skaOutputSets();
         $clipSka = ['Buruk' => 0.0, 'Kurang Baik' => 0.0, 'Baik' => 0.0, 'Sangat Baik' => 0.0];
         foreach (self::rulesFis4() as $r) {
+            if ($bothPoor && ($r['ik'] !== 'Buruk' || $r['io'] !== 'Buruk')) {
+                continue;
+            }
             $alpha = min($muIk[$r['ik']] ?? 0.0, $muIo[$r['io']] ?? 0.0, $muIf[$r['if']] ?? 0.0);
             if ($alpha > 0.0) {
                 $clipSka[$r['out']] = max($clipSka[$r['out']], $alpha);
                 $activeRules[] = [
-                    'id'        => $r['id'],
-                    'kelompok'  => 'Basis Kualitas R28–R54',
+                    'id' => $r['id'],
+                    'kelompok' => 'Basis Kualitas R28–R54',
                     'anteseden' => "IK {$r['ik']} ∧ IO {$r['io']} ∧ IF {$r['if']}",
-                    'alpha'     => round($alpha, 3),
+                    'alpha' => round($alpha, 3),
                     'konsekuen' => "SKA = {$r['out']} (FIS-4 Centroid)",
                 ];
             }
@@ -420,7 +450,8 @@ class FuzzyMamdaniService
 
         $skaRes = $this->defuzzifyCentroid($clipSka, $skaOutSets);
         $skaScore = $skaRes['centroid'];
-        $skaStatus = $this->classifySka($skaScore);
+        $valid = $ikRes['valid'] && $ioRes['valid'] && $ifRes['valid'] && $skaRes['valid'];
+        $skaStatus = $valid ? $this->classifySka($skaScore) : 'Tidak valid';
 
         // ===== EVALUASI 14 ATURAN AKSI AKTUATOR (A1–A14) + SAFETY INTERLOCKS (Hal. 15-16 PDF) =====
         $actuatorEval = $this->evaluateActuatorRules($crisp, $mu, $skaScore, $skaStatus, $prevLowDo);
@@ -429,21 +460,22 @@ class FuzzyMamdaniService
         }
 
         return [
-            'crisp'        => $crisp,
-            'config'       => $config,
-            'mu'           => $mu,
+            'crisp' => $crisp,
+            'config' => $config,
+            'mu' => $mu,
             'fuzz_summary' => $fuzzSummary,
-            'ik'           => $ikScore,
-            'io'           => $ioScore,
-            'if_fisik'     => $ifScore,
-            'skor'         => $skaScore,
-            'status'       => $skaStatus,
-            'clip_ska'     => $clipSka,
-            'curve'        => $skaRes['curve'],
+            'ik' => $ikScore,
+            'io' => $ioScore,
+            'if_fisik' => $ifScore,
+            'skor' => $skaScore,
+            'status' => $skaStatus,
+            'valid' => $valid,
+            'clip_ska' => $clipSka,
+            'curve' => $skaRes['curve'],
             'active_rules' => $activeRules,
-            'actuators'    => $actuatorEval['states'],
+            'actuators' => $actuatorEval['states'],
             'aksi_ringkas' => $actuatorEval['summary'],
-            'interlocks'   => $actuatorEval['interlocks'],
+            'interlocks' => $actuatorEval['interlocks'],
         ];
     }
 
@@ -456,29 +488,33 @@ class FuzzyMamdaniService
         $rules = [];
         $valveLocked = false;
         $interlocks = [
-            'A4'  => false,
+            'A4' => false,
             'A10' => false,
             'A13' => false,
         ];
 
         $states = [
-            'solenoid_valve'  => ['aktif' => false, 'siklus' => 'Tertutup (0%)', 'catatan' => 'Standby · Katup terkunci tertutup aman', 'rule' => 'Standby'],
-            'aerator'         => ['aktif' => false, 'siklus' => 'Standby',       'catatan' => 'Standby · Siklus pemeliharaan',         'rule' => 'Standby'],
+            'solenoid_valve' => ['aktif' => false, 'siklus' => 'Tertutup (0%)', 'catatan' => 'Standby · Katup terkunci tertutup aman', 'rule' => 'Standby'],
+            'aerator' => ['aktif' => false, 'siklus' => 'Standby',       'catatan' => 'Standby · Siklus pemeliharaan',         'rule' => 'Standby'],
             'pompa_sirkulasi' => ['aktif' => false, 'siklus' => '0% (Standby)',  'catatan' => 'Standby · Resirkulasi biofilter siap',  'rule' => 'Standby'],
-            'dosing_pump'     => ['aktif' => false, 'siklus' => '0% (Standby)',  'catatan' => 'Standby · Maks 2 mL/siklus, jeda 30m',  'rule' => 'Standby'],
+            'dosing_pump' => ['aktif' => false, 'siklus' => '0% (Standby)',  'catatan' => 'Standby · Maks 2 mL/siklus, jeda 30m',  'rule' => 'Standby'],
         ];
+
+        if ($skaStatus === 'Tidak valid') {
+            return ['states' => $states, 'rules' => [], 'summary' => 'Inferensi tidak valid', 'interlocks' => $interlocks];
+        }
 
         // 1. Evaluasi Aturan Pengaman Berlapis Lebih Dahulu (A4, A10, A13)
         if ($mu['level_air']['Penuh'] > 0.8) {
             $valveLocked = true;
             $interlocks['A13'] = true;
-            $states['solenoid_valve']['catatan'] = 'Terkunci (Aturan A13) · Risiko luapan air > 90%';
+            $states['solenoid_valve']['catatan'] = 'Terkunci (Aturan A13) · Risiko luapan air';
             $states['solenoid_valve']['rule'] = 'A13';
             $rules[] = [
-                'id'        => 'A13',
-                'kelompok'  => 'Pengaman A1–A14',
+                'id' => 'A13',
+                'kelompok' => 'Pengaman A1–A14',
                 'anteseden' => 'μ(Level Penuh) > 0,8',
-                'alpha'     => $mu['level_air']['Penuh'],
+                'alpha' => $mu['level_air']['Penuh'],
                 'konsekuen' => 'Seluruh masukan air terkunci + Notifikasi risiko luapan',
             ];
         }
@@ -486,13 +522,15 @@ class FuzzyMamdaniService
         if ($mu['salinitas']['Rendah'] > 0.6) {
             $valveLocked = true;
             $interlocks['A10'] = true;
-            $states['solenoid_valve']['catatan'] = 'Terkunci (Aturan A10) · Penguncian salinitas rendah';
-            $states['solenoid_valve']['rule'] = 'A10';
+            if (! $interlocks['A13']) {
+                $states['solenoid_valve']['catatan'] = 'Terkunci (Aturan A10) · Penguncian salinitas rendah';
+                $states['solenoid_valve']['rule'] = 'A10';
+            }
             $rules[] = [
-                'id'        => 'A10',
-                'kelompok'  => 'Pengaman A1–A14',
+                'id' => 'A10',
+                'kelompok' => 'Pengaman A1–A14',
                 'anteseden' => 'μ(Salinitas Rendah) > 0,6',
-                'alpha'     => $mu['salinitas']['Rendah'],
+                'alpha' => $mu['salinitas']['Rendah'],
                 'konsekuen' => 'Masukan air tawar terkunci + Notifikasi tambah air laut manual',
             ];
         }
@@ -500,19 +538,21 @@ class FuzzyMamdaniService
         if ($skaStatus === 'Kurang Baik' && $mu['ph']['Basa'] > 0.5 && $crisp['salinitas'] < 22.0) {
             $valveLocked = true;
             $interlocks['A4'] = true;
-            $states['solenoid_valve']['catatan'] = 'Terkunci (Aturan A4) · Salinitas < 22 ppt';
-            $states['solenoid_valve']['rule'] = 'A4';
+            if (! $interlocks['A13'] && ! $interlocks['A10']) {
+                $states['solenoid_valve']['catatan'] = 'Terkunci (Aturan A4) · Salinitas < 22 ppt';
+                $states['solenoid_valve']['rule'] = 'A4';
+            }
             $states['dosing_pump'] = [
-                'aktif'   => true,
-                'siklus'  => 'Dosis Buffer Terukur',
+                'aktif' => true,
+                'siklus' => 'Dosis Buffer Terukur',
                 'catatan' => 'Aktif (Aturan A4) · Alternatif saat Solenoid Valve terkunci',
-                'rule'    => 'A4',
+                'rule' => 'A4',
             ];
             $rules[] = [
-                'id'        => 'A4',
-                'kelompok'  => 'Pengaman A1–A14',
+                'id' => 'A4',
+                'kelompok' => 'Pengaman A1–A14',
                 'anteseden' => 'SKA Kurang Baik ∧ μ(pH Basa) > 0,5 ∧ Salinitas < 22 ppt',
-                'alpha'     => $mu['ph']['Basa'],
+                'alpha' => $mu['ph']['Basa'],
                 'konsekuen' => 'Solenoid Valve terkunci; Dosing Pump aktif terukur',
             ];
         }
@@ -520,142 +560,157 @@ class FuzzyMamdaniService
         // 2. Evaluasi Aturan Koreksi Spesifik Parameter (A3, A5, A6, A7, A8, A9, A11, A12)
         if ($skaStatus === 'Kurang Baik' && $mu['ph']['Basa'] > 0.5 && $crisp['salinitas'] >= 22.0 && ! $valveLocked) {
             $states['solenoid_valve'] = [
-                'aktif'   => true,
-                'siklus'  => 'Buka 10–15 detik (maks 750 mL)',
+                'aktif' => true,
+                'siklus' => 'Buka 10–15 detik (maks 750 mL)',
                 'catatan' => 'Aktif (Aturan A3) · Koreksi pH basa via air tawar',
-                'rule'    => 'A3',
+                'rule' => 'A3',
             ];
             $rules[] = [
-                'id'        => 'A3',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A3',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'SKA Kurang Baik ∧ μ(pH Basa) > 0,5 ∧ Salinitas ≥ 22 ppt',
-                'alpha'     => $mu['ph']['Basa'],
+                'alpha' => $mu['ph']['Basa'],
                 'konsekuen' => 'Solenoid Valve buka 10–15 detik (maks 750 mL/siklus)',
             ];
         }
 
         if ($mu['ph']['Asam'] > 0.5) {
             $states['dosing_pump'] = [
-                'aktif'   => true,
-                'siklus'  => '2 mL/siklus (Maks 3x/hari)',
+                'aktif' => true,
+                'siklus' => '2 mL/siklus (Maks 3x/hari)',
                 'catatan' => 'Aktif (Aturan A5) · Injeksi buffer kapur bertahap, jeda min 30m',
-                'rule'    => 'A5',
+                'rule' => 'A5',
             ];
             $rules[] = [
-                'id'        => 'A5',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A5',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'μ(pH Asam) > 0,5',
-                'alpha'     => $mu['ph']['Asam'],
+                'alpha' => $mu['ph']['Asam'],
                 'konsekuen' => 'Dosing Pump dosis bertahap 2 mL/siklus (jeda ≥ 30 menit)',
             ];
         }
 
         if ($mu['do']['Rendah'] > 0.8 && $prevLowDo) {
             $states['aerator'] = [
-                'aktif'   => true,
-                'siklus'  => '100% Kontinu (Darurat DO)',
+                'aktif' => true,
+                'siklus' => '100% Kontinu (Darurat DO)',
                 'catatan' => 'Aktif (Aturan A7) · Hipoksia 2 siklus berturut-turut',
-                'rule'    => 'A7',
+                'rule' => 'A7',
             ];
             $states['pompa_sirkulasi'] = [
-                'aktif'   => true,
-                'siklus'  => '100% (Aktif Simultan)',
+                'aktif' => true,
+                'siklus' => '100% (Aktif Simultan)',
                 'catatan' => 'Aktif (Aturan A7) · Sirkulasi darurat DO rendah',
-                'rule'    => 'A7',
+                'rule' => 'A7',
             ];
             $rules[] = [
-                'id'        => 'A7',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A7',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'μ(DO Rendah) > 0,8 selama 2 siklus',
-                'alpha'     => $mu['do']['Rendah'],
+                'alpha' => $mu['do']['Rendah'],
                 'konsekuen' => 'Aerator ON + Pompa Sirkulasi ON + Notifikasi Prioritas Tinggi',
             ];
-        } elseif ($mu['do']['Rendah'] > 0.4) {
-            $states['aerator'] = [
-                'aktif'   => true,
-                'siklus'  => 'Kontinu hingga DO ≥ 5 mg/L',
-                'catatan' => 'Aktif (Aturan A6) · Suplai oksigen berkelanjutan (maks 60m)',
-                'rule'    => 'A6',
-            ];
+        }
+
+        if ($mu['do']['Rendah'] > 0.4) {
+            if ($states['aerator']['rule'] !== 'A7') {
+                $states['aerator'] = [
+                    'aktif' => true,
+                    'siklus' => 'Kontinu hingga DO ≥ 5 mg/L',
+                    'catatan' => 'Aktif (Aturan A6) · Suplai oksigen berkelanjutan (maks 60m)',
+                    'rule' => 'A6',
+                ];
+            }
             $rules[] = [
-                'id'        => 'A6',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A6',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'μ(DO Rendah) > 0,4',
-                'alpha'     => $mu['do']['Rendah'],
+                'alpha' => $mu['do']['Rendah'],
                 'konsekuen' => 'Aerator aktif berkelanjutan hingga DO ≥ 5 mg/L',
             ];
         }
 
-        if ($mu['suhu']['Panas'] > 0.5 || ($crisp['suhu'] > 30.5 && $mu['suhu']['Panas'] > 0.0)) {
-            $alphaA8 = max($mu['suhu']['Panas'], round(($crisp['suhu'] - 30.5) / 3.5, 2));
-            if ($mu['suhu']['Panas'] > 0.5 || $crisp['suhu'] >= 32.0) {
-                $states['aerator'] = [
-                    'aktif'   => true,
-                    'siklus'  => 'Aktif (Kompensasi Termal)',
-                    'catatan' => 'Aktif (Aturan A8) · Mengimbangi kelarutan O₂ turun',
-                    'rule'    => 'A8',
-                ];
-                $states['pompa_sirkulasi'] = [
-                    'aktif'   => true,
-                    'siklus'  => '100% (Aktif)',
-                    'catatan' => 'Aktif (Aturan A8) · Homogenisasi termal tanpa air tawar',
-                    'rule'    => 'A8',
-                ];
-                $rules[] = [
-                    'id'        => 'A8',
-                    'kelompok'  => 'Basis Kontrol A1–A14',
-                    'anteseden' => 'μ(Suhu Panas) > 0,5 / Suhu > 32 °C',
-                    'alpha'     => min(1.0, max(0.5, $alphaA8)),
-                    'konsekuen' => 'Aerator ON + Pompa Sirkulasi ON (12V Relay)',
+        if ($mu['suhu']['Panas'] > 0.5) {
+            if (! $valveLocked) {
+                $valveLocked = true;
+                $states['solenoid_valve'] = [
+                    'aktif' => false,
+                    'siklus' => 'Tertutup (0%)',
+                    'catatan' => 'Kompensasi termal tanpa masukan air tawar',
+                    'rule' => 'A8',
                 ];
             }
+            if (! in_array($states['aerator']['rule'], ['A6', 'A7'], true)) {
+                $states['aerator'] = [
+                    'aktif' => true,
+                    'siklus' => 'Aktif (Kompensasi Termal)',
+                    'catatan' => 'Aktif (Aturan A8)',
+                    'rule' => 'A8',
+                ];
+            }
+            if ($states['pompa_sirkulasi']['rule'] !== 'A7') {
+                $states['pompa_sirkulasi'] = [
+                    'aktif' => true,
+                    'siklus' => '100% (Aktif)',
+                    'catatan' => 'Aktif (Aturan A8)',
+                    'rule' => 'A8',
+                ];
+            }
+            $rules[] = [
+                'id' => 'A8',
+                'kelompok' => 'Basis Kontrol A1-A14',
+                'anteseden' => 'Keanggotaan Suhu Panas > 0,5',
+                'alpha' => $mu['suhu']['Panas'],
+                'konsekuen' => 'Tingkatkan aerasi dan sirkulasi tanpa membuka katup air tawar',
+            ];
         }
 
         if ($mu['salinitas']['Tinggi'] > 0.6 && ! $valveLocked) {
             $states['solenoid_valve'] = [
-                'aktif'   => true,
-                'siklus'  => 'Bertahap maks 250 mL/siklus',
+                'aktif' => true,
+                'siklus' => 'Bertahap maks 250 mL/siklus',
                 'catatan' => 'Aktif (Aturan A9) · Pengenceran hingga salinitas ≤ 33 ppt',
-                'rule'    => 'A9',
+                'rule' => 'A9',
             ];
             $rules[] = [
-                'id'        => 'A9',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A9',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'μ(Salinitas Tinggi) > 0,6',
-                'alpha'     => $mu['salinitas']['Tinggi'],
+                'alpha' => $mu['salinitas']['Tinggi'],
                 'konsekuen' => 'Solenoid Valve buka bertahap hingga salinitas ≤ 33 ppt',
             ];
         }
 
-        if ($mu['kekeruhan']['Keruh'] > 0.5 || $mu['kekeruhan']['Sangat Keruh'] > 0.0) {
-            $alphaA11 = max($mu['kekeruhan']['Keruh'], $mu['kekeruhan']['Sangat Keruh']);
-            $states['pompa_sirkulasi'] = [
-                'aktif'   => true,
-                'siklus'  => '5 menit / 30 menit (Maks 6x/hari)',
-                'catatan' => 'Aktif (Aturan A11) · Filtrasi padatan tersuspensi',
-                'rule'    => 'A11',
-            ];
+        if ($mu['kekeruhan']['Keruh'] > 0.5) {
+            if (! $states['pompa_sirkulasi']['aktif']) {
+                $states['pompa_sirkulasi'] = [
+                    'aktif' => true,
+                    'siklus' => '5 menit / 30 menit (Maks 6x/hari)',
+                    'catatan' => 'Aktif (Aturan A11)',
+                    'rule' => 'A11',
+                ];
+            }
             $rules[] = [
-                'id'        => 'A11',
-                'kelompok'  => 'Basis Kontrol A1–A14',
-                'anteseden' => 'μ(Kekeruhan Keruh) > 0,5',
-                'alpha'     => $alphaA11,
-                'konsekuen' => 'Pompa Sirkulasi aktif 5 menit tiap 30 menit',
+                'id' => 'A11',
+                'kelompok' => 'Basis Kontrol A1-A14',
+                'anteseden' => 'Keanggotaan Kekeruhan Keruh > 0,5',
+                'alpha' => $mu['kekeruhan']['Keruh'],
+                'konsekuen' => 'Pompa sirkulasi aktif 5 menit tiap 30 menit',
             ];
         }
 
-        if ($mu['level_air']['Rendah'] > 0.5 && ! $valveLocked && $crisp['salinitas'] >= 22.0) {
+        if ($mu['level_air']['Rendah'] > 0.5 && ! $valveLocked && $crisp['salinitas'] >= 22.0 && ! $states['solenoid_valve']['aktif']) {
             $states['solenoid_valve'] = [
-                'aktif'   => true,
-                'siklus'  => 'Isi hingga level normal',
+                'aktif' => true,
+                'siklus' => 'Isi hingga level normal',
                 'catatan' => 'Aktif (Aturan A12) · Pengisian level air terkendali',
-                'rule'    => 'A12',
+                'rule' => 'A12',
             ];
             $rules[] = [
-                'id'        => 'A12',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A12',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'μ(Level Rendah) > 0,5 ∧ Salinitas aman',
-                'alpha'     => $mu['level_air']['Rendah'],
+                'alpha' => $mu['level_air']['Rendah'],
                 'konsekuen' => 'Solenoid Valve isi hingga level normal',
             ];
         }
@@ -669,39 +724,52 @@ class FuzzyMamdaniService
             $states['pompa_sirkulasi']['siklus'] = '100% Darurat (A14)';
             $states['pompa_sirkulasi']['rule'] = 'A14';
             $rules[] = [
-                'id'        => 'A14',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A14',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'SKA = Buruk (z* < 30)',
-                'alpha'     => 1.0,
-                'konsekuen' => 'Aksi gabungan darurat + Notifikasi WA & Telegram Prioritas Tertinggi',
+                'alpha' => 1.0,
+                'konsekuen' => 'Aksi gabungan darurat + notifikasi prioritas Tinggi',
             ];
-        } elseif ($skaStatus === 'Sangat Baik' && empty($rules)) {
-            $states['aerator'] = [
-                'aktif'   => false,
-                'siklus'  => 'Idle (10 mnt / 2 jam)',
-                'catatan' => 'Hemat energi (Aturan A1) · Aerator 10 menit tiap 2 jam',
-                'rule'    => 'A1',
-            ];
+        } elseif ($skaStatus === 'Sangat Baik') {
+            if (! $states['aerator']['aktif']) {
+                $states['aerator'] = [
+                    'aktif' => false,
+                    'siklus' => 'Idle (10 mnt / 2 jam)',
+                    'catatan' => 'Hemat energi (Aturan A1) · Aerator 10 menit tiap 2 jam',
+                    'rule' => 'A1',
+                ];
+            }
             $rules[] = [
-                'id'        => 'A1',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A1',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'SKA = Sangat Baik (z* ≥ 82)',
-                'alpha'     => 1.0,
+                'alpha' => 1.0,
                 'konsekuen' => 'Seluruh aktuator idle; Aerator 10 menit tiap 2 jam',
             ];
-        } elseif ($skaStatus === 'Baik' && ! $states['aerator']['aktif']) {
-            $states['aerator'] = [
-                'aktif'   => true,
-                'siklus'  => 'Siklus 15 menit/jam',
-                'catatan' => 'Aktif (Aturan A2) · Pemeliharaan aerasi rutin 15 mnt/jam',
-                'rule'    => 'A2',
-            ];
+        } elseif ($skaStatus === 'Baik') {
+            if (! $states['aerator']['aktif']) {
+                $states['aerator'] = [
+                    'aktif' => true,
+                    'siklus' => 'Siklus 15 menit/jam',
+                    'catatan' => 'Aktif (Aturan A2) · Pemeliharaan aerasi rutin 15 mnt/jam',
+                    'rule' => 'A2',
+                ];
+            }
             $rules[] = [
-                'id'        => 'A2',
-                'kelompok'  => 'Basis Kontrol A1–A14',
+                'id' => 'A2',
+                'kelompok' => 'Basis Kontrol A1–A14',
                 'anteseden' => 'SKA = Baik (55 ≤ z* < 82)',
-                'alpha'     => 1.0,
+                'alpha' => 1.0,
                 'konsekuen' => 'Aerator siklus 15 menit tiap jam',
+            ];
+        }
+
+        if ($interlocks['A13'] && $states['dosing_pump']['aktif']) {
+            $states['dosing_pump'] = [
+                'aktif' => false,
+                'siklus' => 'Terkunci',
+                'catatan' => 'Pengaman luapan A13 menahan pemberian dosis',
+                'rule' => 'A13',
             ];
         }
 
@@ -722,13 +790,13 @@ class FuzzyMamdaniService
         }
 
         $summary = empty($activeNames)
-            ? 'Idle (' . implode(', ', $activeCodes ?: ['A1']) . ')'
-            : implode(' + ', $activeNames) . ' (' . implode(', ', $activeCodes) . ')';
+            ? 'Idle ('.implode(', ', $activeCodes ?: ['A1']).')'
+            : implode(' + ', $activeNames).' ('.implode(', ', $activeCodes).')';
 
         return [
-            'states'     => $states,
-            'rules'      => $rules,
-            'summary'    => $summary,
+            'states' => $states,
+            'rules' => $rules,
+            'summary' => $summary,
             'interlocks' => $interlocks,
         ];
     }

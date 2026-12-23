@@ -7,7 +7,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     <style>
@@ -15,8 +15,8 @@
             --ink: #0f172a;
             --muted: #475569;
             --line: #cbd5e1;
-            --forest: #0d2b1a;
-            --forest-light: #15452a;
+            --forest: #102b40;
+            --forest-light: #21495d;
         }
 
         * {
@@ -26,7 +26,7 @@
         }
 
         body {
-            font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Inter', system-ui, sans-serif;
             background: #f1f5f9;
             color: var(--ink);
             line-height: 1.45;
@@ -331,6 +331,17 @@
         }
 
         /* ── ATURAN CETAK DOKUMEN PDF (CTRL + P) ── */
+        @media screen and (max-width: 700px) {
+            .pdf-top-actions { flex-wrap: wrap; gap: .75rem; padding: .75rem; }
+            .pta-hint { display: none; }
+            .pdf-document { padding: 1rem; margin: 1rem .75rem; box-shadow: none; }
+            .doc-header, .signature-area { flex-wrap: wrap; gap: .75rem; }
+            .doc-meta-right { text-align: left; }
+            .info-grid { grid-template-columns: 1fr; }
+            .report-scroll { overflow-x: auto; }
+            .report-table { min-width: 42rem; }
+        }
+
         @media print {
             body {
                 background: #ffffff !important;
@@ -464,6 +475,7 @@
 
         {{-- 4. TABEL RINCIAN PENGUKURAN TELEMETRI --}}
         <h2 class="section-heading">Log Pengukuran Telemetri Sensor</h2>
+        <div class="report-scroll" tabindex="0" role="region" aria-label="Tabel laporan kualitas air">
         <table class="report-table">
             <thead>
                 <tr>
@@ -481,10 +493,10 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($readings as $r)
+                @forelse ($readings as $r)
                     <tr>
                         <td>{{ $r['tanggal'] }}</td>
-                        <td><strong>{{ $r['waktu'] }}</strong></td>
+                        <td><strong>{{ $r['waktu'] }}</strong><br><small>{{ $r['source_label'] }}</small></td>
                         <td>{{ $r['ph'] }}</td>
                         <td>{{ $r['sal'] }} <small>ppt</small></td>
                         <td>{{ $r['do'] }} <small>mg/L</small></td>
@@ -499,9 +511,12 @@
                         </td>
                         <td>{{ $r['aktuator'] }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr><td colspan="11">Tidak ada pembacaan pada periode laporan.</td></tr>
+                @endforelse
             </tbody>
         </table>
+        </div>
 
         {{-- 5. LEMBAR VALIDASI & TANDA TANGAN RESMI --}}
         <footer class="signature-area">

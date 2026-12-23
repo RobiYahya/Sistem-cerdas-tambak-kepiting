@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,38 +22,45 @@ class ExampleTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Login');
-        $response->assertSee('Masuk sebagai admin atau operator');
+        $response->assertSee('Masuk dengan akun AquaCrab Anda');
     }
 
     public function test_empty_database_shows_empty_bioreaktor_state_after_login(): void
     {
-        $response = $this->withSession([
-            'is_logged_in' => true,
-            'user_role'    => 'teknisi',
-        ])->get('/');
+        $user = User::factory()->create();
+        config(['services.aquacrab.technician_emails' => [$user->email]]);
+        $response = $this->actingAs($user)->get('/perangkat');
 
         $response->assertStatus(200);
-        $response->assertSee('Belum ada perangkat bioreaktor kepiting');
-        $response->assertSee('Tambahkan perangkat pertama');
+        $response->assertSee('Perangkat Saya');
+        $response->assertSee('Belum ada perangkat');
+        $response->assertSeeInOrder(['Hubungkan ESP32 lewat MQTT', 'Tambah Perangkat Baru']);
+        $response->assertDontSee('Sambungkan USB')->assertDontSee('usb-monitor');
+        $response->assertDontSee('Dashboard');
     }
 
-    public function test_login_submit_creates_session_and_redirects_to_dashboard(): void
+    public function test_login_submit_creates_session_and_redirects_to_device_list(): void
     {
-        $response = $this->post('/login', ['username' => 'teknisi', 'password' => 'aquacrab2026']);
+        $user = User::factory()->create(['password' => 'device-test-password']);
+        config(['services.aquacrab.technician_emails' => [$user->email]]);
 
-        $response->assertRedirect('/');
-        $response->assertSessionHas('is_logged_in', true);
-        $response->assertSessionHas('user_role', 'teknisi');
+        $this->post('/login', ['username' => 'teknisi', 'password' => 'invalid'])
+            ->assertSessionHasErrors('username');
+        $this->assertGuest();
+        $this->post('/login', ['username' => $user->email, 'password' => 'device-test-password'])
+            ->assertRedirect('/perangkat');
+        $this->assertAuthenticatedAs($user);
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
     }
 
     public function test_riwayat_sensor_export_csv_streams_correctly(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $response = $this->withSession([
-            'is_logged_in' => true,
-            'user_role'    => 'teknisi',
-        ])->get('/riwayat-sensor/export-csv?device=AQ-BOX-A1');
+        $user = User::where('email', 'budi.santoso@aquacrab.io')->firstOrFail();
+        config(['services.aquacrab.technician_emails' => [$user->email]]);
+        $response = $this->actingAs($user)->get('/riwayat-sensor/export-csv?device=AQ-BOX-A1');
 
         $response->assertStatus(200);
         $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));

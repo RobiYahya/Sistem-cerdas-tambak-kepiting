@@ -1,134 +1,177 @@
 @extends('layouts.app')
 
-@section('title', 'Kalibrasi Sensor & Diagnostik Hardware')
+@section('title', 'Diagnostik & Kalibrasi')
+@include('partials.tech-styles')
 
 @section('content')
-
-@php
-    $unitCode = $selectedDevice['id'] ?? 'AQ-BOX-A1';
-    $unitName = $selectedDevice['nama'] ?? 'Unit 01 — Jerigen Bioreaktor 20L A1';
-@endphp
-
 @include('partials.wadah-page-header', [
-    'breadcrumbCurrent' => 'Kalibrasi & Diagnostik',
-    'pageTitle'         => 'Kalibrasi Sensor',
-    'pageSubtitle'      => "Kalibrasi 6 probe sensor dan diagnostik perangkat keras Bioreaktor Jerigen 20L (Khusus Teknisi). Perubahan dikirim ke crab/{$unitCode}/config (QoS 2).",
-    'switchRoute'       => 'kalibrasi-sensor',
+    'pageTitle' => 'Diagnostik & Kalibrasi',
+    'pageSubtitle' => 'Periksa koneksi dan bandingkan pembacaan sensor dengan alat acuan.',
 ])
 
-{{-- 1. BANNER STANDAR KALIBRASI LAPANGAN & PENGIRIMAN KONFIGURASI QoS 2 --}}
-<section class="fz-edge-banner">
-    <div class="fz-edge-icon">
-        <i class="bi bi-bullseye"></i>
-    </div>
-    <div class="fz-edge-body">
-        <div class="fz-edge-top">
-            <h3>Standar Kalibrasi Lapangan &amp; Pengiriman Konfigurasi QoS 2</h3>
-            <span class="fz-mqtt-pill">MQTT: crab/{{ $unitCode }}/config &middot; QoS 2 ({{ env('ALERT_DISPATCH_ENABLED', false) ? 'LIVE' : 'MOCK MODE' }})</span>
-        </div>
-        <p>
-            Probe pH (<strong>pH-4502C</strong>) dikalibrasi 2 titik dengan larutan buffer <strong>pH 4,01</strong> dan <strong>pH 6,86 / 7,00</strong> menggunakan referensi <strong>Hanna Instruments HI98107</strong>. Probe EC/Salinitas (<strong>SEN0244</strong>) dikalibrasi 2 titik dengan larutan konduktivitas <strong>1.413 &mu;S/cm</strong> dan <strong>12.88 mS/cm</strong> beserta verifikasi refraktometer.
-        </p>
-    </div>
-</section>
-
-{{-- 2. GRID 6 PROBE SENSOR (2 KOLOM x 3 BARIS SESUAI FIGMA 1:1689) --}}
-<div class="cal-probes-grid">
-    @foreach ($probes as $key => $pr)
-        <article class="cal-probe-card">
-            <div class="cpc-head">
-                <div>
-                    <span class="cpc-badge">{{ $pr['badge'] ?? strtoupper($key) }}</span>
-                    <h3>{{ $pr['nama'] }}</h3>
-                </div>
-                <div class="cpc-current-box">
-                    <span>Nilai Saat Ini</span>
-                    <strong>{{ $currentValues[$key] ?? '-' }}</strong>
-                </div>
+@if (!$selectedDevice && !$legacy)
+    @include('partials.module-empty', ['title' => 'Belum ada perangkat', 'description' => 'Tambahkan wadah di Perangkat Saya untuk memeriksa sensor.'])
+@else
+    @php
+        $formatTime = fn ($date) => $date === null ? 'Belum tercatat' : $date->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i:s') . ' WIB';
+        $visibleSensors = collect($parameters)->filter(fn ($param, $key) => ! $installed || in_array($key, $installed, true)
+            || isset($inputs[$key]) || in_array($key, $faults, true) || isset($notes[$key]));
+        $deviceQuery = $selectedDevice ? ['device' => $selectedDevice['id']] : ['legacy' => 1];
+        $online = $status['label'] === 'Online';
+    @endphp
+    <div class="tech-page">
+        <section class="tech-overview" aria-label="Ringkasan koneksi">
+            <div>
+                <span><i class="bi bi-broadcast"></i> Status perangkat</span>
+                <strong><span class="tech-dot {{ $online ? 'on' : '' }}"></span>{{ $status['label'] }}</strong>
             </div>
-
-            <div class="cpc-info-box">
-                <div><span>Metode:</span> <strong>{{ $pr['metode'] }}</strong></div>
-                <div><span>Referensi:</span> <strong>{{ $pr['referensi'] }}</strong></div>
-                <div><span>Offset Aktif:</span> <span>{{ $pr['offset_fmt'] }}</span></div>
-                <div><span>Kalibrasi Terakhir:</span> <span>{{ $pr['last_cal'] }}</span></div>
+            <div>
+                <span><i class="bi bi-wifi"></i> Sinyal Wi-Fi</span>
+                <strong>{{ $rssi === null ? 'Belum dilaporkan' : $rssi . ' dBm' }}</strong>
             </div>
+            <div>
+                <span><i class="bi bi-clock"></i> Pembacaan terakhir</span>
+                <strong>{{ $formatTime($sampleAt) }}</strong>
+            </div>
+            <a class="tech-button" href="{{ route('diagnostik-kalibrasi', $deviceQuery) }}"><i class="bi bi-arrow-clockwise"></i> Periksa ulang</a>
+        </section>
 
-            <form method="POST" action="{{ route('kalibrasi-sensor.save') }}" class="cpc-form">
-                @csrf
-                <input type="hidden" name="kode_unit" value="{{ $unitCode }}">
-                <input type="hidden" name="sensor" value="{{ $key }}">
-
-                <div class="cpc-inputs-grid">
-                    <div class="cpc-field">
-                        <label>{{ $pr['point1_lbl'] }}</label>
-                        <input type="number" step="any" name="point1" value="{{ $pr['point1'] }}" required>
-                    </div>
-                    <div class="cpc-field">
-                        <label>{{ $pr['point2_lbl'] }}</label>
-                        <input type="number" step="any" name="point2" value="{{ $pr['point2'] }}" required>
-                    </div>
-                    <div class="cpc-field">
-                        <label>Offset Terukur</label>
-                        <input type="number" step="any" name="offset" value="{{ number_format((float) ($pr['offset'] ?? 0), 2, '.', '') }}" required>
-                    </div>
-                    <div class="cpc-field">
-                        <label>Alat Referensi</label>
-                        <input type="text" name="referensi" value="{{ $pr['referensi'] }}" required>
-                    </div>
+        <div class="tech-grid">
+            <section class="tech-card" aria-labelledby="calibration-heading">
+                <x-tech-heading icon="activity" id="calibration-heading" title="Pembacaan dan pemeriksaan sensor" />
+                @if ($visibleSensors->count() > 1)
+                    <p class="tech-intro">Pilih sensor untuk melihat panduan dan catatan pemeriksaan.</p>
+                @endif
+                <div class="tech-sensors">
+                    @foreach ($visibleSensors as $key => $parameter)
+                        @php
+                            $hasSensor = in_array($key, $installed, true);
+                            $value = $inputs[$key] ?? null;
+                            $note = $notes[$key] ?? null;
+                            $error = in_array($key, $faults, true);
+                            $oldSensor = old('sensor') === $key;
+                            $oldTwo = $oldSensor && old('raw_unit') !== null;
+                            $canSave = $isTeknisi && $hasSensor && $selectedModel?->status_aktif && !$selectedModel->retired_at;
+                            $sensorStatus = match (true) {
+                                $error => 'Sensor melaporkan gangguan',
+                                $value !== null => $online ? 'Pembacaan diterima' : 'Pembacaan terakhir',
+                                $hasSensor => 'Menunggu pembacaan',
+                                default => 'Pemasangan belum tercatat',
+                            };
+                        @endphp
+                        <details class="tech-fold" @if ($oldSensor || ($visibleSensors->count() === 1 && ! old('sensor'))) open @endif>
+                            <summary>
+                                <x-sensor-icon :sensor="$key" />
+                                <span class="tech-summary-title">{{ \App\Services\DeviceProvisioning::SENSORS[$key] ?? $parameter['short'] }}
+                                    <small @class(['is-fault' => $error])>{{ $sensorStatus }}</small>
+                                </span>
+                                <strong class="tech-value">{{ $value === null ? '—' : number_format($value, 2, ',', '.') . ($key === 'ph' ? '' : ' ' . $parameter['unit']) }}</strong>
+                            </summary>
+                            <div class="tech-fold-body">
+                                <p class="tech-hint"><i class="bi bi-info-circle"></i>{{ $guides[$key] }}</p>
+                                @if ($note)
+                                    <dl class="tech-facts">
+                                        <div><dt>Pembacaan saat diperiksa</dt><dd>{{ $note['measured'] }} {{ $parameter['unit'] }}</dd></div>
+                                        <div><dt>Nilai acuan</dt><dd>{{ $note['reference'] }} {{ $parameter['unit'] }}</dd></div>
+                                        <div><dt>Alat acuan</dt><dd>{{ $note['instrument'] }}</dd></div>
+                                        <div><dt>Terakhir diperiksa</dt><dd>{{ $formatTime(\Illuminate\Support\Carbon::parse($note['recorded_at'])) }}</dd></div>
+                                    </dl>
+                                @else
+                                    <p class="tech-caption">Belum ada catatan pemeriksaan.</p>
+                                @endif
+                                @if ($canSave)
+                                    <form method="POST" action="{{ route('diagnostik-kalibrasi.save') }}" class="tech-form">
+                                        @csrf
+                                        <input type="hidden" name="kode_unit" value="{{ $selectedDevice['id'] }}">
+                                        <input type="hidden" name="sensor" value="{{ $key }}">
+                                        <div class="tech-fields">
+                                            <label>Pembacaan sensor ({{ $parameter['unit'] }})
+                                                <input type="number" step="any" name="measured" value="{{ $oldSensor && ! $oldTwo ? old('measured') : '' }}" required>
+                                            </label>
+                                            <label>Nilai acuan ({{ $parameter['unit'] }})
+                                                <input type="number" step="any" name="reference" value="{{ $oldSensor && ! $oldTwo ? old('reference') : '' }}" required>
+                                            </label>
+                                        </div>
+                                        <label>Alat atau bahan acuan
+                                            <input type="text" name="instrument" maxlength="140" value="{{ $oldSensor && ! $oldTwo ? old('instrument') : '' }}" required>
+                                        </label>
+                                        <button type="submit" class="tech-button primary"><i class="bi bi-check2"></i>Simpan catatan pemeriksaan</button>
+                                    </form>
+                                    @if (in_array($key, ['ph', 'salinitas'], true) && $selectedModel->sensor_profile === 'six_sensor')
+                                        <details class="tech-more" @if ($oldTwo) open @endif>
+                                            <summary>Kalibrasi dua titik</summary>
+                                            @php
+                                                $calibration = $selectedModel->kalibrasi_config['two_point'][$key === 'ph' ? 'ph' : 'ec'] ?? null;
+                                                $referenceUnit = $key === 'ph' ? 'pH' : 'µS/cm';
+                                            @endphp
+                                            @if ($calibration)
+                                                <p>Kalibrasi terakhir · kemiringan {{ $calibration['slope'] }} · offset {{ $calibration['offset'] }} {{ $referenceUnit }}</p>
+                                            @endif
+                                            <form method="POST" action="{{ route('diagnostik-kalibrasi.two-point') }}" class="tech-form">
+                                                @csrf
+                                                <input type="hidden" name="kode_unit" value="{{ $selectedDevice['id'] }}">
+                                                <input type="hidden" name="sensor" value="{{ $key }}">
+                                                <label>Satuan pembacaan mentah
+                                                    <select name="raw_unit" required>
+                                                        <option value="adc">Hitungan ADC</option>
+                                                        <option value="mV" @selected($oldTwo && old('raw_unit') === 'mV')>mV</option>
+                                                    </select>
+                                                </label>
+                                                @foreach ([1, 2] as $point)
+                                                    <fieldset>
+                                                        <legend>Titik {{ $point }}</legend>
+                                                        <p>{{ $point === 1 ? 'Tempatkan probe pada standar pertama dan tunggu stabil.' : 'Bilas probe, lalu gunakan standar kedua dan tunggu stabil.' }}</p>
+                                                        <div class="tech-fields">
+                                                            <label>Pembacaan mentah <input name="raw_{{ $point }}" value="{{ $oldTwo ? old('raw_'.$point) : '' }}" type="number" step="any" required></label>
+                                                            <label>Acuan ({{ $referenceUnit }}) <input name="reference_{{ $point }}" value="{{ $oldTwo ? old('reference_'.$point) : '' }}" type="number" step="any" required></label>
+                                                        </div>
+                                                    </fieldset>
+                                                @endforeach
+                                                <label>Alat atau larutan acuan <input name="instrument" value="{{ $oldTwo ? old('instrument') : '' }}" maxlength="140" required></label>
+                                                <label class="tech-check"><input name="confirmed" type="checkbox" value="1" @checked($oldTwo && old('confirmed')) required> Kedua pembacaan sudah stabil dan diperiksa</label>
+                                                <button type="submit" class="tech-button primary">Simpan kalibrasi dua titik</button>
+                                            </form>
+                                        </details>
+                                    @endif
+                                @endif
+                            </div>
+                        </details>
+                    @endforeach
                 </div>
+            </section>
 
-                <button type="submit" class="cpc-submit-btn">
-                    <i class="bi bi-cloud-arrow-up"></i>
-                    <span>Antrekan Kalibrasi (QoS 2)</span>
-                </button>
-            </form>
-        </article>
-    @endforeach
-</div>
+            <div class="tech-stack">
+                <section class="tech-card" aria-labelledby="connection-heading">
+                    <x-tech-heading icon="router" id="connection-heading" title="Koneksi perangkat" />
+                    <dl class="tech-facts">
+                        <div><dt>Kontak terakhir</dt><dd>{{ $formatTime($lastSeen) }}</dd></div>
+                        <div><dt>Telemetri MQTT</dt><dd>{{ $formatTime($mqttAt) }}</dd></div>
+                        <div><dt>Versi firmware</dt><dd>{{ $lastSeen && $selectedModel?->firmware_version && $selectedModel->firmware_version !== 'v2.4.1-esp32' ? $selectedModel->firmware_version : 'Belum dilaporkan' }}</dd></div>
+                        <div><dt>Waktu menyala</dt><dd>{{ $lastSeen && $selectedModel?->uptime_detik > 0 && $selectedModel->uptime_detik !== 11580 ? $selectedModel->uptime_formatted : 'Belum dilaporkan' }}</dd></div>
+                    </dl>
+                    @if ($mqttAt === null)
+                        <p class="tech-hint"><i class="bi bi-info-circle"></i>Server belum menerima data MQTT. Periksa daya, Wi-Fi, dan alamat broker.</p>
+                    @endif
+                    @if ($selectedDevice)
+                        <a class="tech-link" href="{{ route('perangkat.show', $deviceQuery) }}">Informasi perangkat <i class="bi bi-arrow-right"></i></a>
+                    @else
+                        <p class="tech-caption">{{ $status['label'] === 'Arsip prototipe' ? 'Pembacaan historis DS18B20 test-01 berasal dari arsip prototipe.' : 'Perangkat DS18B20 test-01 memakai sambungan prototipe lokal.' }}</p>
+                    @endif
+                </section>
 
-{{-- 3. DIAGNOSTIK HARDWARE — INVENTARIS PERANGKAT KERAS & CATU DAYA (SESUAI FIGMA 1:1861) --}}
-<section class="fz-section-card" id="diagnostik-hardware" style="margin-top:22px;">
-    <div class="fz-sec-head">
-        <div>
-            <span class="fz-stage-badge">DIAGNOSTIK HARDWARE</span>
-            <h2>Inventaris Perangkat Keras &amp; Catu Daya {{ $unitCode }}</h2>
-            <p>Spesifikasi fisik aktual wadah budidaya kepiting bakau (Scylla serrata) skala bioreaktor mini 20 Liter.</p>
-        </div>
-        <span class="fz-count-pill">NODE {{ strtoupper($selectedDevice['status'] ?? 'ONLINE') }}</span>
-    </div>
-
-    <div class="cal-diag-grid">
-        <div class="cal-diag-box">
-            <h4><i class="bi bi-cpu"></i> Node Mikrokontroler</h4>
-            <ul>
-                <li><strong>Unit:</strong> {{ $unitName }} ({{ $unitCode }})</li>
-                <li><strong>Tipe Wadah:</strong> Jerigen Bioreaktor Mini 20 Liter (Tutup Rangka Mesh Stainless + Grommet)</li>
-                <li><strong>Mikrokontroler &amp; Firmware:</strong> ESP32 DevKit v1 Dual-core 240 MHz &middot; {{ $selectedDevice['firmware'] ?? 'v2.4.1-esp32' }}</li>
-                <li><strong>Sinyal Wi-Fi / Uptime:</strong> {{ $selectedDevice['rssi'] ?? '-68 dBm' }} &bull; {{ $selectedDevice['uptime'] ?? '3h 3j' }}</li>
-            </ul>
-        </div>
-
-        <div class="cal-diag-box">
-            <h4><i class="bi bi-plug"></i> Catu Daya &amp; Modul Kontrol Relay</h4>
-            <ul>
-                <li><strong>Catu Daya Utama:</strong> Adaptor 12V 5A (Kabinet Pelindung Eksternal Terpisah)</li>
-                <li><strong>Regulator Logika:</strong> Step-down Buck Converter LM2596 5V untuk ESP32 &amp; 6 Probe Sensor</li>
-                <li><strong>Kontrol Daya:</strong> Relay 4-Channel Optocoupler 5V/12V DC (10A/250VAC, Opto-isolated)</li>
-                <li><strong>4 Aktuator Terhubung:</strong> Solenoid Valve 12V NC, Aerator, Pompa Sirkulasi, Dosing Pump Peristaltik</li>
-            </ul>
+                <section class="tech-card" aria-labelledby="fault-history">
+                    <x-tech-heading icon="clock-history" id="fault-history" title="Riwayat gangguan" />
+                    <ul class="tech-log">
+                        @forelse ($faultHistory as $fault)
+                            <li><time datetime="{{ $fault['time']?->toIso8601String() }}">{{ $formatTime($fault['time']) }}</time>{{ $fault['message'] }}</li>
+                        @empty
+                            <li class="tech-empty"><i class="bi bi-check-circle"></i>Belum ada gangguan sensor tercatat.</li>
+                        @endforelse
+                    </ul>
+                    <x-pager :rows="$faultHistory" label="Halaman gangguan sensor" />
+                </section>
+            </div>
         </div>
     </div>
-</section>
-
-@endsection
-
-@if ($focusDiagnostik ?? false)
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        document.getElementById('diagnostik-hardware')?.scrollIntoView({ behavior: 'smooth' });
-    });
-</script>
-@endpush
 @endif
+@endsection

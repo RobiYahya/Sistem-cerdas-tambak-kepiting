@@ -1,0 +1,113 @@
+.prototype-monitor {
+    --prototype-text: #18334b;
+    --prototype-muted: #42596e;
+    --prototype-border: #dbe6ee;
+    --prototype-surface: #f2f7fa;
+    background: #fff;
+    border: 1px solid var(--prototype-border);
+    border-radius: 14px;
+    color: var(--prototype-text);
+    margin-block: 0 1.5rem;
+    padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.prototype-heading {
+    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    justify-content: space-between;
+    margin-block-end: 1rem;
+}
+
+.prototype-heading h2 {
+    font-size: clamp(1.25rem, 2.4vw, 1.625rem);
+    margin: 0;
+}
+
+.prototype-source, .prototype-meta {
+    color: var(--prototype-muted);
+    font-size: .875rem;
+    margin: 0;
+}
+
+.prototype-status {
+    background: var(--prototype-surface);
+    border-radius: .5rem;
+    font-size: .875rem;
+    font-weight: 600;
+    margin: 0;
+    padding: .375rem .75rem;
+}
+
+.prototype-monitor[data-state="online"] .prototype-status {
+    background: #d9f4ed;
+    color: #075b4c;
+}
+
+.prototype-monitor:is([data-state="stale"], [data-state="sensor_fault"], [data-state="reconnecting"]) .prototype-status {
+    background: #fff1d5;
+    color: #754600;
+}
+
+.prototype-readings {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    margin: 0;
+}
+
+.prototype-readings > div {
+    background: var(--prototype-surface);
+    border-radius: .625rem;
+    padding: .875rem;
+}
+
+.prototype-readings dt {
+    font-size: .875rem;
+    font-weight: 650;
+    margin-block-end: .25rem;
+}
+
+.prototype-readings dd {
+    margin: 0;
+}
+
+[data-dashboard-telemetry] [data-optimal="true"] {
+    color: #166534;
+}
+
+[data-dashboard-telemetry] [data-optimal="false"] {
+    color: #9a3412;
+}
+
+.prototype-primary [data-prototype-temperature] {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.prototype-trend {
+    margin: 1rem 0 0;
+}
+
+.prototype-trend figcaption {
+    color: var(--prototype-muted);
+    font-size: .875rem;
+}
+
+.prototype-plot {
+    height: 10rem;
+    margin-block-start: .5rem;
+    position: relative;
+}
+
+@media (min-width: 340px) and (max-width: 560px) {
+    .prototype-readings {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .prototype-primary {
+        grid-column: 1 / -1;
+    }
+}

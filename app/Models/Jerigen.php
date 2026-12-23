@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Jerigen extends Model
 {
+    public const REGISTRATION_WINDOW_HOURS = 24;
+
     protected $table = 'jerigen';
 
     protected $fillable = [
@@ -32,17 +35,49 @@ class Jerigen extends Model
         'actuator_states',
         'last_seen_at',
         'nelayan_id',
+        'sensor_profile',
+        'installed_sensors',
+        'description',
+        'configuration_issued_at',
+        'retired_at',
+        'registered_at',
     ];
+
+    protected $hidden = ['api_token'];
 
     protected function casts(): array
     {
         return [
-            'status_aktif'     => 'boolean',
-            'fuzzy_config'     => 'array',
+            'status_aktif' => 'boolean',
+            'fuzzy_config' => 'array',
             'kalibrasi_config' => 'array',
-            'actuator_states'  => 'array',
-            'last_seen_at'     => 'datetime',
+            'actuator_states' => 'array',
+            'last_seen_at' => 'datetime',
+            'offline_alert_at' => 'datetime',
+            'configuration_issued_at' => 'datetime',
+            'retired_at' => 'datetime',
+            'registered_at' => 'datetime',
+            'installed_sensors' => 'array',
         ];
+    }
+
+    public function scopeRegistered(Builder $query): Builder
+    {
+        return $query->whereNotNull('registered_at')->whereNull('retired_at');
+    }
+
+    public function scopeInRegistrationWindow(Builder $query): Builder
+    {
+        return $query->whereNotNull('sensor_profile')
+            ->where('created_at', '>', now()->subHours(self::REGISTRATION_WINDOW_HOURS));
+    }
+
+    public function scopeAcceptingTelemetry(Builder $query): Builder
+    {
+        return $query->where('status_aktif', true)->whereNull('retired_at')
+            ->where(fn (Builder $query) => $query->whereNotNull('registered_at')
+                ->orWhere(fn (Builder $pending) => $pending->inRegistrationWindow()
+                    ->whereNotNull('device_certificate_fingerprint')->whereNotNull('configuration_issued_at')));
     }
 
     public function nelayan(): BelongsTo
@@ -62,7 +97,8 @@ class Jerigen extends Model
 
     public function latestSensorLog(): HasOne
     {
-        return $this->hasOne(SensorLog::class, 'jerigen_id')->latestOfMany('recorded_at');
+        return $this->hasOne(SensorLog::class, 'jerigen_id')
+            ->ofMany(['recorded_at' => 'max', 'id' => 'max'], fn (Builder $query) => $query->where('source', 'physical'));
     }
 
     public function kontrolLogs(): HasMany
@@ -77,24 +113,18 @@ class Jerigen extends Model
 
     public function getUptimeFormattedAttribute(): string
     {
-        $sec = (int) ($this->uptime_detik ?: 11580);
+        if (! $this->last_seen_at || ! $this->uptime_detik || $this->uptime_detik === 11580) {
+            return 'Belum dilaporkan';
+        }
+
+        $sec = (int) $this->uptime_detik;
         $days = intdiv($sec, 86400);
         $hours = intdiv($sec % 86400, 3600);
         $mins = intdiv($sec % 3600, 60);
         if ($days > 0) {
             return "{$days}h {$hours}j";
         }
-        return "{$hours}j {$mins}m";
-    }
 
-    public function isEffectivelyOnline(): bool
-    {
-        if ($this->status_koneksi === 'offline') {
-            return false;
-        }
-        if ($this->last_seen_at && $this->last_seen_at->diffInMinutes(now()) > 15) {
-            return false;
-        }
-        return true;
+        return "{$hours}j {$mins}m";
     }
 }

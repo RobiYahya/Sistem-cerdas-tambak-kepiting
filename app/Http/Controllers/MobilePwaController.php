@@ -2,51 +2,50 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Jerigen;
-use App\Models\Notifikasi;
-use App\Services\FuzzyMamdaniService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class MobilePwaController extends Controller
 {
-    /**
-     * Antarmuka Aplikasi Android / PWA 3 Layar Utama (Gambar Hal. 18 PDF Briefing):
-     * (a) Beranda — rincian enam parameter & SKA
-     * (b) Penelusuran penalaran fuzzy (Tahap 1 s.d. Tahap 4)
-     * (c) Kontrol aktuator dan notifikasi terkini
-     */
-    public function index(Request $request, FuzzyMamdaniService $fuzzy)
+    public function index(Request $request): View|RedirectResponse
     {
-        if (! session('is_logged_in', false)) {
-            return redirect()->route('login');
+        if ($request->boolean('standalone')) {
+            return $request->query->has('device')
+                ? redirect()->route('dashboard', $request->only('device') + ['source' => 'pwa'])
+                : redirect()->route('perangkat.index', ['source' => 'pwa']);
         }
 
-        $shared = $this->buildSharedContext($request, true);
-        /** @var Jerigen|null $selectedModel */
-        $selectedModel = $shared['selectedModel'];
+        $productionUrl = $this->productionUrl();
+        $qrPath = $productionUrl === null ? null : 'build/pwa-install-'.hash('sha256', $productionUrl).'.png';
 
-        $log = $selectedModel?->latestSensorLog;
-        $inputs = [
-            'ph'        => $log ? (float) $log->nilai_ph : 7.80,
-            'salinitas' => $log ? (float) $log->salinitas_ppt : 26.4,
-            'do'        => $log ? (float) $log->do_mgl : 6.10,
-            'suhu'      => $log ? (float) $log->suhu_c : 32.4,
-            'kekeruhan' => $log ? (float) $log->turbiditas_ntu : 18.0,
-            'level_air' => $log ? (float) $log->level_air : 82.0,
-        ];
+        return view('mobile-pwa', [
+            'productionUrl' => $productionUrl,
+            'qrUrl' => $qrPath !== null && is_file(public_path($qrPath)) ? asset($qrPath) : null,
+        ]);
+    }
 
-        $eval = $fuzzy->evaluate($inputs, $selectedModel?->fuzzy_config);
-        $activeScreen = $request->query('screen', 'beranda'); // beranda | fuzzy | kontrol
+    private function productionUrl(): ?string
+    {
+        $url = rtrim((string) config('app.url'), '/').'/';
+        if (! app()->isProduction() || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
 
-        $notifs = $selectedModel
-            ? Notifikasi::where('jerigen_id', $selectedModel->id)->orderByDesc('triggered_at')->limit(5)->get()
-            : collect();
+        $parts = parse_url($url);
+        $host = strtolower(rtrim($parts['host'] ?? '', '.'));
+        if (($parts['scheme'] ?? null) !== 'https' || ($parts['path'] ?? null) !== '/'
+            || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts)) !== []) {
+            return null;
+        }
 
-        $actStates = $selectedModel?->actuator_states ?: [];
-        $modeOtomatis = ($selectedModel?->mode_kontrol ?? 'auto') === 'auto';
+        $ip = trim($host, '[]');
+        if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) ? $url : null;
+        }
 
-        return view('mobile-pwa', array_merge($shared, compact(
-            'inputs', 'eval', 'activeScreen', 'notifs', 'actStates', 'modeOtomatis'
-        )));
+        return str_contains($host, '.') && ! preg_match('/\.(example|invalid|local|localhost|internal|test|home\.arpa)$/', $host)
+            ? $url
+            : null;
     }
 }

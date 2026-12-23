@@ -1,0 +1,25 @@
+[Unit]
+Description=AquaCrab MQTT subscriber for registered DS18B20 devices
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aquacrab-mqtt
+Group=aquacrab
+SupplementaryGroups=aquacrab-mqtt
+WorkingDirectory=/srv/aquacrab/current
+Environment=APP_CONFIG_CACHE=/run/aquacrab-mqtt/config.php
+Environment=LOG_CHANNEL=stderr
+EnvironmentFile=/etc/aquacrab/mqtt-ingest.env
+RuntimeDirectory=aquacrab-mqtt
+ExecStart=/usr/bin/php8.4 artisan mqtt:subscribe --managed-prototype --no-interaction
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

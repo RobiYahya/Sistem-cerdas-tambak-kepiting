@@ -7,17 +7,18 @@
         "dev": "vite"
     },
     "devDependencies": {
-        "@tailwindcss/vite": "^4.0.0",
-        "concurrently": "^10.0.3",
+        "@tailwindcss/vite": "^4.3.5",
+        "daisyui": "^5.8.3",
         "laravel-vite-plugin": "^3.1",
-        "tailwindcss": "^4.3.3",
+        "tailwindcss": "^4.3.5",
         "vite": "^8.0.0"
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "@tailwindcss/cli": "^4.3.3",
+        "@fontsource/poppins": "^5.3.1",
+        "bootstrap-icons": "^1.11.3",
         "chart.js": "^4.5.1"
     }
 }

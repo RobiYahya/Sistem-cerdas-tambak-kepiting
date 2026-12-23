@@ -7,9 +7,12 @@ use App\Models\MqttLog;
 use App\Models\Notifikasi;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class MqttAlertService
 {
+    public function __construct(private AquaCrabMqtt $mqtt) {}
+
     public function isLiveDispatchEnabled(): bool
     {
         return (bool) config('services.aquacrab.dispatch_enabled', false);
@@ -33,46 +36,79 @@ class MqttAlertService
     {
         $unitCode = $jerigen ? $jerigen->kode_unit : 'GLOBAL';
         $topic = "crab/{$unitCode}/{$subTopic}";
-        $mode = ($this->isLiveDispatchEnabled() && ($this->hasTelegramCredentials() || $this->hasFonnteCredentials()))
-            ? 'live'
-            : 'mock';
+        $mode = 'mock';
+        $actuationAllowed = $subTopic !== 'actuator/cmd' || (
+            config('services.aquacrab.six_sensor_enabled') &&
+            ! config('services.aquacrab.prototype_enabled') &&
+            config('services.aquacrab.mqtt_actuation_enabled') &&
+            $jerigen?->sensor_profile === 'six_sensor' &&
+            in_array($unitCode, config('services.aquacrab.commissioned_units', []), true) &&
+            $this->mqtt->hasMutualTlsConfiguration()
+        );
+        $configurationAllowed = $subTopic !== 'config' || (
+            $jerigen?->sensor_profile === 'six_sensor' && config('services.aquacrab.six_sensor_enabled')
+            && $this->mqtt->hasMutualTlsConfiguration()
+        );
+        if ($direction === 'publish' && $actuationAllowed && $configurationAllowed && config('services.aquacrab.mqtt_publish_enabled')) {
+            try {
+                $this->mqtt->publish($topic, $payload, $qos);
+                $mode = 'live';
+            } catch (Throwable $exception) {
+                $mode = 'failed';
+                Log::warning('MQTT publish failed.', ['topic' => $topic, 'type' => $exception::class]);
+            }
+        }
 
-        Log::info("[MQTT {$mode} QoS {$qos}] {$topic}", $payload);
+        Log::info("[MQTT {$mode} QoS {$qos}] {$topic}");
 
         return MqttLog::create([
             'jerigen_id' => $jerigen?->id,
-            'topic'      => $topic,
-            'direction'  => $direction,
-            'qos'        => $qos,
-            'payload'    => $payload,
-            'mode'       => $mode,
+            'topic' => $topic,
+            'direction' => $direction,
+            'qos' => $qos,
+            'payload' => $payload,
+            'mode' => $mode,
         ]);
+    }
+
+    public function publishConfiguration(Jerigen $device): MqttLog
+    {
+        $device->refresh();
+        $sets = array_map(fn (array $sensor): array => $sensor['sets'], FuzzyMamdaniService::defaultInputConfig());
+
+        return $this->publishMqtt($device, 'config', [
+            'schema_version' => 1,
+            'fuzzy_config' => array_replace_recursive($sets, $device->fuzzy_config ?? []),
+            'interval_akuisisi' => $device->interval_akuisisi,
+            'interval_heartbeat' => $device->interval_heartbeat,
+            'calibration' => $device->kalibrasi_config['two_point'] ?? [],
+        ], 2);
     }
 
     /**
      * Routing otomatis kanal notifikasi sesuai Tabel Tingkat Prioritas & Kanal Notifikasi (Hal. 20 PDF).
-     * - Rendah : Push In-App (1x)
-     * - Sedang : Push In-App + Telegram Bot API (1x)
-     * - Tinggi : Push In-App + Telegram Bot API + WhatsApp Fonnte (diulang tiap 10 menit s/d dikonfirmasi)
-     * - Kritis : Push In-App + Telegram Bot API + WhatsApp Fonnte + Panggilan Bot (diulang tiap 10 menit s/d dikonfirmasi)
+     * - Rendah : Web Push (1x)
+     * - Sedang : Web Push + Telegram Bot API (1x)
+     * - Tinggi : Web Push + Telegram Bot API + WhatsApp Fonnte (diulang tiap 10 menit s/d dikonfirmasi)
+     * - Kritis : WhatsApp Fonnte + Panggilan Bot (diulang tiap 10 menit s/d dikonfirmasi)
      */
     public function channelsForPriority(string $prioritas): array
     {
         return match (strtolower($prioritas)) {
-            'kritis' => ['push', 'telegram', 'whatsapp', 'bot_call'],
+            'kritis' => ['whatsapp', 'bot_call'],
             'tinggi' => ['push', 'telegram', 'whatsapp'],
             'sedang' => ['push', 'telegram'],
-            default  => ['push'],
+            default => ['push'],
         };
     }
 
     public function deliverySummaryForPriority(string $prioritas): string
     {
         return match (strtolower($prioritas)) {
-            'kritis' => 'Target: WA, Telegram & Panggilan Bot • Diulang tiap 10m sampai dikonfirmasi',
-            'tinggi' => 'Target: WA & Telegram • Diulang tiap 10m sampai dikonfirmasi',
-            'sedang' => 'Target: 1x ke Telegram & Push In-App',
-            default  => 'Hanya Push In-App (tanpa WA/Telegram)',
+            'kritis' => 'Target: WA & Panggilan Bot • Diulang tiap 10m sampai dikonfirmasi',
+            'tinggi' => 'Target: WA, Telegram & Web Push • Diulang tiap 10m sampai dikonfirmasi',
+            'sedang' => 'Target: 1x ke Telegram & Web Push',
+            default => 'Hanya Web Push (tanpa WA/Telegram)',
         };
     }
 
@@ -85,11 +121,15 @@ class MqttAlertService
         string $judul,
         string $nilaiPemicu,
         string $pesan,
-        string $tipe = 'parameter'
+        string $tipe = 'parameter',
     ): Notifikasi {
+        $simulated = str_starts_with($tipe, 'simulation_');
+        if ($simulated) {
+            $judul = '[Simulasi] '.$judul;
+        }
         $prioritas = strtolower($prioritas);
         $kanal = $this->channelsForPriority($prioritas);
-        $infoPengiriman = $this->deliverySummaryForPriority($prioritas);
+        $infoPengiriman = $simulated ? 'Simulasi lokal' : $this->deliverySummaryForPriority($prioritas);
 
         // Anti-Spam Cooldown IoT: Cegah duplikasi badai notifikasi saat telemetri masuk tiap 5 menit
         if (! str_starts_with($tipe, 'test_')) {
@@ -98,112 +138,131 @@ class MqttAlertService
                 ->where('prioritas', $prioritas)
                 ->where('tipe', $tipe)
                 ->where('judul', $judul)
-                ->where('triggered_at', '>=', now()->subMinutes($cooldownMinutes))
+                ->where(function ($query) use ($cooldownMinutes): void {
+                    $query->where('status_konfirmasi', 'pending')
+                        ->orWhere('triggered_at', '>=', now()->subMinutes($cooldownMinutes));
+                })
                 ->orderByDesc('triggered_at')
                 ->first();
 
             if ($existing) {
                 $existing->update([
                     'nilai_pemicu' => $nilaiPemicu,
-                    'pesan'        => $pesan,
+                    'pesan' => $pesan,
                 ]);
+
                 return $existing;
             }
         }
 
         $notif = Notifikasi::create([
-            'jerigen_id'        => $jerigen->id,
-            'tipe'              => $tipe,
-            'prioritas'         => $prioritas,
-            'judul'             => $judul,
-            'nilai_pemicu'      => $nilaiPemicu,
-            'pesan'             => $pesan,
-            'kanal'             => $kanal,
-            'info_pengiriman'   => $infoPengiriman,
+            'jerigen_id' => $jerigen->id,
+            'tipe' => $tipe,
+            'prioritas' => $prioritas,
+            'judul' => $judul,
+            'nilai_pemicu' => $nilaiPemicu,
+            'pesan' => $pesan,
+            'kanal' => $kanal,
+            'info_pengiriman' => $infoPengiriman,
             'status_konfirmasi' => in_array($prioritas, ['kritis', 'tinggi']) ? 'pending' : 'confirmed',
             'dikonfirmasi_oleh' => in_array($prioritas, ['kritis', 'tinggi']) ? null : 'Sistem Monitoring Otomatis',
             'dikonfirmasi_pada' => in_array($prioritas, ['kritis', 'tinggi']) ? null : now(),
-            'triggered_at'      => now(),
+            'triggered_at' => now(),
         ]);
 
-        // Publikasikan ke topik MQTT crab/{unit}/alert (QoS 2)
-        $this->publishMqtt($jerigen, 'alert', [
-            'tipe'         => $tipe,
-            'prioritas'    => $prioritas,
-            'pesan'        => $pesan,
-            'nilai_pemicu' => $nilaiPemicu,
-            'kanal'        => $kanal,
-            'ts'           => now()->toIso8601String(),
-        ], 2);
-
-        if ($this->isLiveDispatchEnabled()) {
+        if (! $simulated && $this->isLiveDispatchEnabled()) {
             $results = $this->sendExternalMessages($jerigen, $notif);
             if (! empty($results)) {
                 $notif->update([
-                    'info_pengiriman' => $infoPengiriman . ' · [' . implode(' | ', $results) . ']',
+                    'info_pengiriman' => $infoPengiriman.' · ['.implode(' | ', $results).']',
                 ]);
             }
         } else {
-            Log::info("[ALERT DISPATCHER MOCK] {$prioritas} -> " . implode(',', $kanal) . " | {$judul}");
+            Log::info("[ALERT DISPATCHER MOCK] {$prioritas} -> ".implode(',', $kanal)." | {$judul}");
         }
 
         return $notif;
     }
 
     /**
-     * Evaluasi otomatis 4 Tingkat Prioritas Notifikasi dari hasil Fuzzy Mamdani (Tabel 5.2 PDF Hal. 20).
+     * Tabel prioritas halaman 20. Kritis berasal dari gangguan perangkat.
      */
-    public function evaluateAndDispatchWaterAlert(Jerigen $jerigen, array $res): ?Notifikasi
-    {
-        $skor = (float) ($res['skor'] ?? 78.0);
-        $skorFmt = number_format($skor, 1, ',', '.');
-        $aksi = $res['aksi_ringkas'] ?? 'Standby';
-        $interlocks = $res['interlocks'] ?? [];
-        $hasA7 = ($res['actuators']['aerator']['rule'] ?? '') === 'A7';
+    public function evaluateAndDispatchWaterAlert(
+        Jerigen $jerigen,
+        array $res,
+        bool $simulated = false,
+        array $readings = [],
+        ?string $previousStatus = null,
+        ?array $previousReadings = null,
+    ): ?Notifikasi {
+        if (! ($res['valid'] ?? false) || ! is_numeric($res['skor'] ?? null)) {
+            return null;
+        }
 
-        // 1. KRITIS: SKA = Buruk (< 30, Aturan A14) -> Push + Telegram + WA + Bot Call (ulang 10m)
-        if ($skor < 30.0) {
+        $score = (float) $res['skor'];
+        $scoreLabel = 'Skor SKA '.number_format($score, 1, ',', '.');
+        $action = $res['aksi_ringkas'] ?? 'Belum ada ringkasan keputusan';
+        if ($res['interlocks']['A13'] ?? false) {
+            $action .= ' · Pengaman A13 mengunci masukan air karena risiko luapan';
+        }
+        $prefix = $simulated ? 'simulation_' : '';
+        $hasA7 = in_array('A7', array_column($res['active_rules'] ?? [], 'id'), true);
+        $salinityLock = ($res['interlocks']['A4'] ?? false) || ($res['interlocks']['A10'] ?? false);
+
+        $highReasons = array_filter([
+            $score < 30.0 ? 'SKA di bawah 30 (A14)' : null,
+            $hasA7 ? 'DO rendah dua siklus berturut-turut (A7)' : null,
+            $salinityLock ? 'Penguncian salinitas aktif (A4/A10)' : null,
+        ]);
+        if ($highReasons !== []) {
             return $this->dispatchAlert(
-                $jerigen,
-                'kritis',
-                'Status Kualitas Air BURUK — Darurat Bioreaktor (Aturan A14)',
-                "Skor SKA z* = {$skorFmt} • {$aksi}",
-                "Kualitas air berada pada zona kritis (< 30). Sistem mengaktifkan aerasi & sirkulasi darurat ({$aksi}). Segera periksa kondisi kepiting Scylla serrata!",
-                'water_critical'
+                $jerigen, 'tinggi', implode(' · ', $highReasons), $scoreLabel,
+                "Keputusan otomatis: {$action}. Periksa kondisi wadah dan konfirmasi setelah ditangani.",
+                $prefix.'water_high',
             );
         }
 
-        // 2. TINGGI: Hipoksia beruntun 2 siklus (A7) atau Penguncian Keamanan Salinitas/Luapan (A10 / A13)
-        if ($hasA7 || ! empty($interlocks['A10']) || ! empty($interlocks['A13'])) {
-            $reason = $hasA7
-                ? 'Hipoksia DO rendah terdeteksi 2 siklus berturut-turut (Aturan A7)'
-                : (! empty($interlocks['A13'])
-                    ? 'Risiko luapan air > 90%, katup air tawar dikunci (Aturan A13)'
-                    : 'Salinitas rendah, katup air tawar dikunci — butuh tambah air laut pekat manual (Aturan A10)');
+        $outside = $this->parametersOutsideOptimalRange($readings ?: ($res['crisp'] ?? []));
+        if ($score < 55.0 || $outside !== []) {
+            if ($previousReadings !== null && in_array($previousStatus, ['Kurang Baik', 'Baik', 'Sangat Baik'], true)
+                && (($score < 55.0) === ($previousStatus === 'Kurang Baik'))
+                && $outside === $this->parametersOutsideOptimalRange($previousReadings)) {
+                return null;
+            }
+            $reason = $score < 55.0 ? $scoreLabel.' (di bawah 55)' : $scoreLabel;
+            if ($outside !== []) {
+                $reason .= ' · Di luar rentang optimal: '.implode(', ', $outside);
+            }
 
             return $this->dispatchAlert(
-                $jerigen,
-                'tinggi',
-                'Peringatan Tinggi — Intervensi / Pengaman Aktif',
-                "Skor SKA z* = {$skorFmt} • {$aksi}",
-                "{$reason}. Aksi sistem saat ini: {$aksi}.",
-                'safety_high'
+                $jerigen, 'sedang', 'Kualitas air perlu dipantau', $reason,
+                "Keputusan otomatis: {$action}.", $prefix.'water_medium',
             );
         }
 
-        // 3. SEDANG: SKA Kurang Baik (30 - 54.9) -> Push + Telegram (1x)
-        if ($skor < 55.0) {
+        $status = $res['status'] ?? null;
+        if ($previousStatus === 'Kurang Baik' && in_array($status, ['Baik', 'Sangat Baik'], true)) {
             return $this->dispatchAlert(
-                $jerigen,
-                'sedang',
-                'Kualitas Air Kurang Baik — Koreksi Otomatis Berjalan',
-                "Skor SKA z* = {$skorFmt}",
-                "Mesin inferensi menjalankan aksi korektif otomatis: {$aksi}.",
-                'water_medium'
+                $jerigen, 'rendah', 'Status kualitas air membaik', $scoreLabel,
+                "Status berubah dari Kurang Baik menjadi {$status}.", $prefix.'water_recovery',
             );
         }
 
         return null;
+    }
+
+    private function parametersOutsideOptimalRange(array $readings): array
+    {
+        $specs = FuzzyMamdaniService::defaultInputConfig();
+        $outside = [];
+        foreach (FuzzyMamdaniService::optimalRanges() as $sensor => [$minimum, $maximum, $upperInclusive]) {
+            $value = $readings[$sensor] ?? null;
+            if (is_numeric($value) && ($value < $minimum || $value > $maximum || (! $upperInclusive && $value >= $maximum))) {
+                $outside[] = $specs[$sensor]['short'];
+            }
+        }
+
+        return $outside;
     }
 
     /**
@@ -212,7 +271,7 @@ class MqttAlertService
     public function resendUnconfirmedAlert(Notifikasi $notif): array
     {
         $jerigen = $notif->jerigen;
-        if (! $jerigen || ! $this->isLiveDispatchEnabled()) {
+        if (! $jerigen || str_starts_with($notif->tipe, 'simulation_') || ! $this->isLiveDispatchEnabled()) {
             return ['MOCK: pengulangan 10m dicatat'];
         }
 
@@ -230,28 +289,32 @@ class MqttAlertService
             'kritis' => '🚨',
             'tinggi' => '⚠️',
             'sedang' => 'ℹ️',
-            default  => '🔔',
+            default => '🔔',
         };
         $repeatTag = $isRepeat ? ' [PENGULANGAN 10 MENIT - BELUM DIKONFIRMASI]' : '';
         $skorLatest = $jerigen->latestSensorLog
-            ? number_format((float) $jerigen->latestSensorLog->skor_fuzzy, 1, ',', '.') . ' (' . $jerigen->latestSensorLog->status_fuzzy . ')'
+            ? number_format((float) $jerigen->latestSensorLog->skor_fuzzy, 1, ',', '.').' ('.$jerigen->latestSensorLog->status_fuzzy.')'
             : '-';
 
         $plainText = "{$emoji} [AquaCrab {$prioUpper}]{$repeatTag}\n"
-            . "Wadah: {$jerigen->nama} ({$jerigen->kode_unit})\n"
-            . "Skor SKA: {$skorLatest}\n"
-            . "Judul: {$notif->judul}\n"
-            . "Pemicu: {$notif->nilai_pemicu}\n"
-            . "Detail: {$notif->pesan}\n"
-            . "Waktu: " . now()->format('d/m/Y H:i:s') . " WIB";
+            ."Wadah: {$jerigen->nama} ({$jerigen->kode_unit})\n"
+            ."Skor SKA: {$skorLatest}\n"
+            ."Judul: {$notif->judul}\n"
+            ."Pemicu: {$notif->nilai_pemicu}\n"
+            ."Detail: {$notif->pesan}\n"
+            .'Waktu: '.now()->format('d/m/Y H:i:s').' WIB';
 
         $htmlText = "<b>{$emoji} [AquaCrab {$prioUpper}]{$repeatTag}</b>\n"
-            . "<b>Wadah:</b> " . e($jerigen->nama) . " (<code>" . e($jerigen->kode_unit) . "</code>)\n"
-            . "<b>Skor SKA:</b> " . e($skorLatest) . "\n"
-            . "<b>Peristiwa:</b> " . e($notif->judul) . "\n"
-            . "<b>Pemicu:</b> <code>" . e($notif->nilai_pemicu) . "</code>\n"
-            . "<b>Tindakan:</b> " . e($notif->pesan) . "\n"
-            . "<i>Waktu: " . now()->format('d/m/Y H:i:s') . " WIB</i>";
+            .'<b>Wadah:</b> '.e($jerigen->nama).' (<code>'.e($jerigen->kode_unit)."</code>)\n"
+            .'<b>Skor SKA:</b> '.e($skorLatest)."\n"
+            .'<b>Peristiwa:</b> '.e($notif->judul)."\n"
+            .'<b>Pemicu:</b> <code>'.e($notif->nilai_pemicu)."</code>\n"
+            .'<b>Tindakan:</b> '.e($notif->pesan)."\n"
+            .'<i>Waktu: '.now()->format('d/m/Y H:i:s').' WIB</i>';
+
+        if (in_array('push', $notif->kanal ?? [], true)) {
+            $results[] = app(WebPushDelivery::class)->send($jerigen, $notif);
+        }
 
         // 1. Telegram Bot API (Sedang, Tinggi, Kritis)
         if (in_array('telegram', $notif->kanal ?? [], true)) {
@@ -261,20 +324,20 @@ class MqttAlertService
             if ($botToken !== '' && $chatId !== '') {
                 try {
                     $resp = Http::timeout(8)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
-                        'chat_id'    => $chatId,
-                        'text'       => $htmlText,
+                        'chat_id' => $chatId,
+                        'text' => $htmlText,
                         'parse_mode' => 'HTML',
                     ]);
 
                     if ($resp->successful() && $resp->json('ok') === true) {
                         $results[] = "Telegram OK ({$chatId})";
                     } else {
-                        $desc = $resp->json('description') ?: ('HTTP ' . $resp->status());
+                        $desc = $resp->json('description') ?: ('HTTP '.$resp->status());
                         Log::warning("Telegram API error: {$desc}");
                         $results[] = "Telegram Gagal ({$desc})";
                     }
-                } catch (\Throwable $e) {
-                    Log::warning('Telegram send failed: ' . $e->getMessage());
+                } catch (Throwable $e) {
+                    Log::warning('Telegram send failed.', ['type' => $e::class]);
                     $results[] = 'Telegram Error Koneksi';
                 }
             } else {
@@ -292,11 +355,11 @@ class MqttAlertService
                         'user' => $callUser,
                         'text' => $voiceMsg,
                         'lang' => 'id-ID-Standard-A',
-                        'rpt'  => 2,
+                        'rpt' => 2,
                     ]);
                     $results[] = $callResp->successful() ? "Bot Call OK ({$callUser})" : 'Bot Call Gagal';
-                } catch (\Throwable $e) {
-                    Log::warning('CallMeBot call failed: ' . $e->getMessage());
+                } catch (Throwable $e) {
+                    Log::warning('CallMeBot call failed.', ['type' => $e::class]);
                     $results[] = 'Bot Call Error';
                 }
             }
@@ -312,18 +375,18 @@ class MqttAlertService
                     $waResp = Http::withHeaders(['Authorization' => $fonnteToken])
                         ->timeout(8)
                         ->post('https://api.fonnte.com/send', [
-                            'target'  => $waTarget,
+                            'target' => $waTarget,
                             'message' => $plainText,
                         ]);
 
                     if ($waResp->successful() && $waResp->json('status') !== false) {
                         $results[] = "WA Fonnte OK ({$waTarget})";
                     } else {
-                        $reason = $waResp->json('reason') ?: ('HTTP ' . $waResp->status());
+                        $reason = $waResp->json('reason') ?: ('HTTP '.$waResp->status());
                         $results[] = "WA Gagal ({$reason})";
                     }
-                } catch (\Throwable $e) {
-                    Log::warning('Fonnte WA send failed: ' . $e->getMessage());
+                } catch (Throwable $e) {
+                    Log::warning('Fonnte WA send failed.', ['type' => $e::class]);
                     $results[] = 'WA Error Koneksi';
                 }
             } else {

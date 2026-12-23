@@ -1,0 +1,28 @@
+# Client certificate CN must match the registered unit code exactly.
+# Copy this stanza per commissioned node. Do not reuse unit certificates.
+user AQ-BOX-A1
+topic write crab/AQ-BOX-A1/telemetry
+topic write crab/AQ-BOX-A1/fuzzy
+topic write crab/AQ-BOX-A1/status
+topic write crab/AQ-BOX-A1/actuator/state
+topic write crab/AQ-BOX-A1/alert
+topic read crab/AQ-BOX-A1/config
+# topic read crab/AQ-BOX-A1/actuator/cmd
+
+user aquacrab-ingest
+topic read crab-proto/+/telemetry
+topic read crab/+/telemetry
+topic read crab/+/fuzzy
+topic read crab/+/status
+topic read crab/+/actuator/state
+topic read crab/+/alert
+
+user aquacrab-publisher
+topic write crab/+/config
+# topic write crab/+/actuator/cmd
+
+# Copy this stanza for each registered DS18B20 device.
+# Use the exact unit code assigned by AquaCrab as the certificate CN and topic segment.
+# A list per device allows its access to be withdrawn independently of certificate renewal.
+user AQ-PROTOTIPE-A1
+topic write crab-proto/AQ-PROTOTIPE-A1/telemetry

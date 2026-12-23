@@ -1,0 +1,8 @@
+[client]
+host=
+port=3306
+user=
+password=
+# Uncomment both lines for a remote database with a TLS certificate.
+# ssl-mode=VERIFY_IDENTITY
+# ssl-ca=/etc/aquacrab/mysql/ca.pem
