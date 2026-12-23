@@ -1,10 +1,10 @@
 :root {
-    --forest: #153024;
-    --forest-2: #1a3a2b;
-    --lime: #8cc63f;
-    --lime-soft: #eaf7cf;
-    --lime-ring: #d9fb5c;
-    --bg: #f3f6f7;
+    --forest: #173328;
+    --forest-2: #103c28;
+    --lime: #8bca3e;
+    --lime-soft: #ecf6db;
+    --lime-ring: #c8ff32;
+    --bg: #f2f5f6;
     --card: #ffffff;
     --soft: #f6f6f6;
     --line: #e6e9ec;
@@ -18,9 +18,9 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; width: 100%; overflow-x: hidden; }
+html, body { min-height: 100%; width: 100%; }
 body {
-    font-family: 'Poppins', system-ui, sans-serif;
+    font-family: Poppins, Inter, system-ui, sans-serif;
     background: var(--bg);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
@@ -29,7 +29,12 @@ button { font-family: inherit; cursor: pointer; }
 a { text-decoration: none; color: inherit; }
 h1, h2, h3, p { margin: 0; }
 
-.app { display: flex; min-height: 100vh; width: 100%; overflow-x: hidden; user-select: none; }
+.app { display: flex; min-height: 100vh; width: 100%; overflow-x: hidden; }
+
+:where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid #147c74;
+    outline-offset: 3px;
+}
 
 /* ================= SIDEBAR ================= */
 .sidebar {
@@ -198,7 +203,6 @@ h1, h2, h3, p { margin: 0; }
     transition: all .15s ease;
     text-decoration: none;
 }
-.menu-item i { font-size: 17px; color: #e8f1ea; flex-shrink: 0; }
 .menu-item i { font-size: 18px; color: #e8f1ea; flex-shrink: 0; }
 .menu-item svg { flex-shrink: 0; }
 .menu-item:hover { background: rgba(255,255,255,.07); }
@@ -4240,63 +4244,6 @@ h1, h2, h3, p { margin: 0; }
 .combined-telemetry-pill .ctp-sep {
     color: #cbd5e1;
     font-size: 11px;
-}
-
-/* Device Selector Pill in Header */
-.header-device-selector-pill {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 999px;
-    padding: 8px 18px 8px 16px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-    cursor: pointer;
-    transition: all .15s ease;
-    max-width: 440px;
-}
-.header-device-selector-pill:hover {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-}
-.hdsp-icon {
-    font-size: 15px;
-    color: #1e293b;
-    flex-shrink: 0;
-}
-.hdsp-name {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: #0f172a;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.hdsp-badge {
-    background: #dcfce7;
-    color: #15803d;
-    font-size: 10.5px;
-    font-weight: 800;
-    padding: 2px 8px;
-    border-radius: 999px;
-    letter-spacing: 0.5px;
-    flex-shrink: 0;
-}
-.hdsp-chevron {
-    font-size: 11px;
-    color: #94a3b8;
-    flex-shrink: 0;
-}
-.hdsp-select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-    font-family: inherit;
 }
 
 /* --- A. Sub-Header Kartu Wadah --- */

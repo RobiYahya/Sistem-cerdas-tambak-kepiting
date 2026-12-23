@@ -12,7 +12,7 @@ class FuzzyMamdaniServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fuzzy = new FuzzyMamdaniService();
+        $this->fuzzy = new FuzzyMamdaniService;
     }
 
     public function test_all_54_hierarchical_mamdani_rules_are_complete_and_unique(): void
@@ -65,10 +65,10 @@ class FuzzyMamdaniServiceTest extends TestCase
     public function test_scenario_1_optimal_water_produces_sangat_baik_and_a1_idle(): void
     {
         $res = $this->fuzzy->evaluate([
-            'ph'        => 7.95,
+            'ph' => 7.95,
             'salinitas' => 26.5,
-            'do'        => 6.50,
-            'suhu'      => 29.5,
+            'do' => 6.50,
+            'suhu' => 29.5,
             'kekeruhan' => 15.0,
             'level_air' => 80.0,
         ]);
@@ -83,10 +83,10 @@ class FuzzyMamdaniServiceTest extends TestCase
     public function test_scenario_2_critical_water_triggers_buruk_a7_a14_and_salinity_lock_a10(): void
     {
         $res = $this->fuzzy->evaluate([
-            'ph'        => 6.10,
+            'ph' => 6.10,
             'salinitas' => 11.0,
-            'do'        => 2.10,
-            'suhu'      => 35.2,
+            'do' => 2.10,
+            'suhu' => 35.2,
             'kekeruhan' => 230.0,
             'level_air' => 42.0,
         ], null, true);
@@ -100,14 +100,33 @@ class FuzzyMamdaniServiceTest extends TestCase
         $this->assertTrue($res['actuators']['dosing_pump']['aktif'], 'Dosing pump aktif untuk pH asam (A5).');
     }
 
+    public function test_a13_requires_full_membership_strictly_above_point_eight(): void
+    {
+        $inputs = [
+            'ph' => 7.9,
+            'salinitas' => 37.5,
+            'do' => 6.2,
+            'suhu' => 29.5,
+            'kekeruhan' => 20.0,
+            'level_air' => 94.0,
+        ];
+
+        $this->assertFalse($this->fuzzy->evaluate($inputs)['interlocks']['A13']);
+
+        $inputs['level_air'] = 94.1;
+        $result = $this->fuzzy->evaluate($inputs);
+        $this->assertTrue($result['interlocks']['A13']);
+        $this->assertFalse($result['actuators']['solenoid_valve']['aktif']);
+    }
+
     public function test_safety_interlocks_a13_and_a4_override_freshwater_valve(): void
     {
         // Uji A13: Level penuh > 95% mengunci Solenoid Valve meskipun Salinitas tinggi (37 ppt)
         $resA13 = $this->fuzzy->evaluate([
-            'ph'        => 7.9,
+            'ph' => 7.9,
             'salinitas' => 37.5,
-            'do'        => 6.2,
-            'suhu'      => 29.5,
+            'do' => 6.2,
+            'suhu' => 29.5,
             'kekeruhan' => 20.0,
             'level_air' => 97.0,
         ]);
@@ -118,10 +137,10 @@ class FuzzyMamdaniServiceTest extends TestCase
 
         // Uji A4: SKA Kurang Baik + pH Basa (>8.8) + Salinitas < 22 ppt mengunci Valve & mengaktifkan Dosing Pump
         $resA4 = $this->fuzzy->evaluate([
-            'ph'        => 9.2,
+            'ph' => 9.2,
             'salinitas' => 14.0,
-            'do'        => 6.5,
-            'suhu'      => 29.5,
+            'do' => 6.5,
+            'suhu' => 29.5,
             'kekeruhan' => 20.0,
             'level_air' => 80.0,
         ]);

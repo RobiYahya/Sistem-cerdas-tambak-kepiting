@@ -1,5 +1,27 @@
-@extends('layouts.app')
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#173328">
+    <meta name="apple-mobile-web-app-title" content="AquaCrab">
+    @include('partials.pwa-assets')
+    @vite('resources/css/aquacrab.css')
+    <link rel="stylesheet" href="{{ asset('css/pwa.css') }}?v={{ filemtime(public_path('css/pwa.css')) }}">
+    <title>Instal AquaCrab</title>
+</head>
+<body>
+    <header class="pwa-header">
+        <a class="pwa-brand" href="{{ route('perangkat.index') }}">
+            <img src="{{ asset('icons/icon-192.png') }}" width="38" height="38" alt=""> AquaCrab
+        </a>
+        <a href="{{ route('perangkat.index') }}">Buka aplikasi <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+    </header>
 
+<<<<<<< HEAD
+    <main id="pwa-install">
+        <div class="pwa-hero">
+=======
 @section('title', 'Aplikasi Android / PWA — AquaCrab')
 
 @section('content')
@@ -136,58 +158,63 @@
             <span><i class="bi bi-reception-4"></i> <i class="bi bi-wifi"></i> 12V OK</span>
         </div>
         <div class="mpwa-topbar">
+>>>>>>> origin/main
             <div>
-                <strong>&lsaquo; Inferensi Fuzzy</strong>
-                <span>Penelusuran Mamdani 2 Tingkat</span>
+                <h1>Instal AquaCrab</h1>
+                <p>Pantau kualitas air dan peringatan tambak langsung dari layar utama. Pasang lewat browser tanpa mengunduh APK.</p>
+                <button class="aq-btn" type="button" data-pwa-install hidden>
+                    <i class="bi bi-download" aria-hidden="true"></i> Instal sekarang
+                </button>
             </div>
+            <img src="{{ asset('images/figma/login-crab.png') }}" width="192" height="192" alt="">
         </div>
-
-        <div class="mpwa-body">
-            <div class="mpwa-sec-title">TAHAP 1 — FUZZIFIKASI</div>
-            <div class="mpwa-white-card">
-                @foreach ($mParams as $mp)
-                    <div class="mpwa-fz-line">
-                        <strong>{{ $mp['val'] }} {{ $mp['unit'] }}</strong>
-                        <span>{{ $mp['fz'] }}</span>
-                    </div>
-                @endforeach
-            </div>
-
-            <div class="mpwa-sec-title">TAHAP 2 — INDEKS SUBSISTEM (FIS TINGKAT-1)</div>
-            <div class="mpwa-white-card">
-                <div class="mpwa-subbar-row">
-                    <div><span>Indeks Kimiawi (pH+DO &middot; FIS-1)</span><strong>{{ number_format($eval['ik'], 1, ',', '.') }}</strong></div>
-                    <div class="mpwa-mini-bar"><i style="width:{{ $eval['ik'] }}%"></i></div>
-                </div>
-                <div class="mpwa-subbar-row">
-                    <div><span>Indeks Osmotik (Sal+Suhu &middot; FIS-2)</span><strong>{{ number_format($eval['io'], 1, ',', '.') }}</strong></div>
-                    <div class="mpwa-mini-bar"><i style="width:{{ $eval['io'] }}%"></i></div>
-                </div>
-                <div class="mpwa-subbar-row">
-                    <div><span>Indeks Fisik (NTU+Level &middot; FIS-3)</span><strong>{{ number_format($eval['if_fisik'], 1, ',', '.') }}</strong></div>
-                    <div class="mpwa-mini-bar"><i style="width:{{ $eval['if_fisik'] }}%"></i></div>
-                </div>
-            </div>
-
-            <div class="mpwa-sec-title">TAHAP 3 — ATURAN YANG AKTIF</div>
-            @foreach (array_slice($eval['active_rules'], 0, 5) as $ar)
-                <div class="mpwa-rule-card">
-                    <strong>{{ $ar['id'] }} &middot; &alpha; = {{ number_format((float) $ar['alpha'], 3, ',', '.') }}</strong>
-                    <span>IF {{ $ar['anteseden'] }} THEN {{ $ar['konsekuen'] }}</span>
-                </div>
-            @endforeach
-
-            <div class="mpwa-sec-title">TAHAP 4 — AGREGASI &amp; DEFUZZIFIKASI CENTROID</div>
-            <div class="mpwa-white-card" style="text-align:center;">
-                <strong style="font-size:16px; color:#103e28;">z* = {{ number_format($eval['skor'], 1, ',', '.') }} ({{ $eval['status'] }})</strong>
-                <div class="mpwa-centroid-scale">
-                    <i style="left: {{ min(96, max(4, $eval['skor'])) }}%;"></i>
-                </div>
-                <div style="display:flex; justify-content:space-between; font-size:10px; color:#64748b;">
-                    <span>0 (Buruk)</span><span>50</span><span>100 (Sangat Baik)</span>
-                </div>
-            </div>
+        <p class="aq-card" data-pwa-status role="status" hidden></p>
+        <div class="pwa-guides">
+            <section class="aq-card" data-pwa-platform="desktop">
+                <h2><i class="bi bi-laptop" aria-hidden="true"></i> Di komputer</h2>
+                <ol>
+                    <li>Buka halaman ini di Chrome atau Edge.</li>
+                    <li>Klik ikon instal di ujung bilah alamat atau cari <strong>Instal AquaCrab</strong> di menu browser.</li>
+                    <li>Pilih <strong>Instal</strong> untuk membuka aplikasi di jendela sendiri.</li>
+                </ol>
+            </section>
+            <section class="aq-card" data-pwa-platform="desktop">
+                <h2><i class="bi bi-phone" aria-hidden="true"></i> Di ponsel</h2>
+                @if ($productionUrl !== null)
+                    @if ($qrUrl !== null)
+                        <img class="pwa-qr" src="{{ $qrUrl }}" width="164" height="164" alt="Kode QR untuk membuka AquaCrab di ponsel">
+                        <p>Pindai kode QR atau buka tautan berikut di ponsel.</p>
+                    @else
+                        <p>Buka tautan berikut di ponsel, lalu pilih <strong>Instal AquaCrab</strong>.</p>
+                    @endif
+                    <a href="{{ $productionUrl }}">{{ $productionUrl }}</a>
+                @else
+                    <p>Untuk memasang di ponsel, buka alamat HTTPS AquaCrab yang disediakan teknisi.</p>
+                    <p>Gunakan Chrome di Android atau Safari di iPhone dan iPad.</p>
+                @endif
+            </section>
+            <section class="aq-card" data-pwa-platform="android">
+                <h2><i class="bi bi-android2" aria-hidden="true"></i> Di Android</h2>
+                <ol>
+                    <li>Buka halaman ini di Chrome.</li>
+                    <li>Ketuk menu tiga titik, lalu pilih <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>.</li>
+                    <li>Konfirmasi, lalu buka ikon AquaCrab di layar utama.</li>
+                </ol>
+            </section>
+            <section class="aq-card" data-pwa-platform="ios">
+                <h2><i class="bi bi-apple" aria-hidden="true"></i> Di iPhone atau iPad</h2>
+                <ol>
+                    <li>Buka halaman ini di Safari.</li>
+                    <li>Ketuk <strong>Bagikan</strong> lalu pilih <strong>Tambah ke Layar Utama</strong>.</li>
+                    <li>Ketuk <strong>Tambah</strong> untuk menyimpan ikon AquaCrab.</li>
+                </ol>
+            </section>
         </div>
+<<<<<<< HEAD
+    </main>
+</body>
+</html>
+=======
 
         <div class="mpwa-caption">(b) Penelusuran penalaran fuzzy</div>
     </section>
@@ -335,3 +362,4 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+>>>>>>> origin/main

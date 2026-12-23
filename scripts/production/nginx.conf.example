@@ -1,0 +1,54 @@
+server {
+    listen 80;
+    listen [::]:80;
+    server_name AQUACRAB_DOMAIN;
+    return 301 https://AQUACRAB_DOMAIN$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name AQUACRAB_DOMAIN;
+    root /srv/aquacrab/current/public;
+    index index.php;
+    charset utf-8;
+
+    ssl_certificate /etc/aquacrab/https/fullchain.pem;
+    ssl_certificate_key /etc/aquacrab/https/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /ready {
+        allow 127.0.0.1;
+        allow ::1;
+        deny all;
+        try_files $uri /index.php?$query_string;
+    }
+
+    location = /sw.js {
+        expires -1;
+        try_files $uri =404;
+    }
+
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_pass unix:/run/php/aquacrab.sock;
+    }
+
+    location ~ \.php$ {
+        return 404;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}

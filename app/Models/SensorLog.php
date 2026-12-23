@@ -11,6 +11,7 @@ class SensorLog extends Model
 
     protected $fillable = [
         'jerigen_id',
+        'source',
         'recorded_at',
         'nilai_ph',
         'salinitas_ppt',
@@ -31,19 +32,28 @@ class SensorLog extends Model
     protected function casts(): array
     {
         return [
-            'recorded_at'    => 'datetime',
-            'nilai_ph'       => 'float',
-            'salinitas_ppt'  => 'float',
-            'suhu_c'         => 'float',
-            'do_mgl'         => 'float',
+            'recorded_at' => 'datetime',
+            'nilai_ph' => 'float',
+            'salinitas_ppt' => 'float',
+            'suhu_c' => 'float',
+            'do_mgl' => 'float',
             'turbiditas_ntu' => 'float',
-            'level_air'      => 'float',
-            'ik'             => 'float',
-            'io'             => 'float',
-            'if_fisik'       => 'float',
-            'skor_fuzzy'     => 'float',
-            'aturan_aktif'   => 'array',
+            'level_air' => 'float',
+            'ik' => 'float',
+            'io' => 'float',
+            'if_fisik' => 'float',
+            'skor_fuzzy' => 'float',
+            'aturan_aktif' => 'array',
         ];
+    }
+
+    public function sourceLabel(): string
+    {
+        return match ($this->source) {
+            'physical' => 'Perangkat fisik',
+            'simulation' => 'Data simulasi',
+            default => 'Sumber pembacaan belum tercatat',
+        };
     }
 
     public function jerigen(): BelongsTo

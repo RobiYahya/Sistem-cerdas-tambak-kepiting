@@ -1,71 +1,64 @@
-const CACHE_NAME = 'aquacrab-pwa-v2.6';
-const STATIC_ASSETS = [
-    '/offline.html',
-    '/manifest.json',
-    '/css/app.css',
-    '/css/aquacrab.css',
-    '/css/figma-pages.css',
-    '/css/login.css',
-    '/css/inferensi-fuzzy.css',
-    '/js/dashboard.js',
-    '/js/kontrol-aktuator.js',
-    '/js/riwayat-sensor.js',
-    '/js/login.js',
-    '/icons/icon-192.png',
-    '/icons/icon-512.png',
-    '/icons/apple-touch-icon.png',
-];
+const CACHE_PREFIX = 'aquacrab-pwa-';
+const CACHE_NAME = CACHE_PREFIX + 'release-4';
+const OFFLINE_PAGE = '/offline.html';
+const OFFLINE_ICON = '/icons/icon-192.png';
 
-self.addEventListener('install', function (event) {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(function (cache) {
-            return cache.addAll(STATIC_ASSETS);
-        }).catch(function () {})
-    );
-    self.skipWaiting();
+self.addEventListener('install', event => {
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.addAll([OFFLINE_PAGE, OFFLINE_ICON].map(path => new Request(path, {
+            cache: 'reload',
+            credentials: 'omit',
+        })));
+        await self.skipWaiting();
+    })());
 });
 
-self.addEventListener('activate', function (event) {
-    event.waitUntil(
-        caches.keys().then(function (keys) {
-            return Promise.all(
-                keys.filter(function (k) { return k !== CACHE_NAME; })
-                    .map(function (k) { return caches.delete(k); })
-            );
-        }).then(function () {
-            return self.clients.claim();
-        })
-    );
+self.addEventListener('activate', event => {
+    event.waitUntil((async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key)));
+        await self.clients.claim();
+    })());
 });
 
-self.addEventListener('fetch', function (event) {
-    const req = event.request;
-    if (req.method !== 'GET') return;
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-    const url = new URL(req.url);
-    if (url.origin !== self.location.origin) return;
+    if (request.mode === 'navigate') {
+        event.respondWith(fetch(request, { cache: 'no-store' }).catch(async () => {
+            const cache = await caches.open(CACHE_NAME);
+            return await cache.match(OFFLINE_PAGE) ?? Response.error();
+        }));
+    } else if (request.destination === 'image' && url.pathname === OFFLINE_ICON && !url.search) {
+        event.respondWith(fetch(request).catch(async () => {
+            const cache = await caches.open(CACHE_NAME);
+            return await cache.match(OFFLINE_ICON) ?? Response.error();
+        }));
+    }
+});
 
-    // Navigasi halaman HTML: Network-First agar data telemetri & CSRF token selalu segar
-    if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-    event.respondWith(
-        fetch(req).catch(function () { return caches.match('/offline.html'); })
-    );
-    return;
-}
-    
+self.addEventListener('push', event => {
+    let alert;
+    try {
+        alert = event.data?.json();
+    } catch {
+        return;
+    }
+    if (!Number.isInteger(alert?.id)) return;
 
-    // Aset statis lokal (CSS, JS, Ikon): Stale-While-Revalidate untuk kecepatan instan di HP
-    event.respondWith(
-        caches.match(req).then(function (cached) {
-            const networkFetch = fetch(req).then(function (resp) {
-                if (resp && resp.status === 200) {
-                    const clone = resp.clone();
-                    caches.open(CACHE_NAME).then(function (c) { c.put(req, clone); });
-                }
-                return resp;
-            }).catch(function () { return cached; });
+    event.waitUntil(self.registration.showNotification('Peringatan AquaCrab', {
+        body: 'Buka AquaCrab untuk melihat detail.',
+        icon: OFFLINE_ICON,
+        tag: 'aquacrab-alert-' + alert.id,
+        silent: alert.silent === true,
+        renotify: alert.silent !== true,
+    }));
+});
 
-            return cached || networkFetch;
-        })
-    );
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    event.waitUntil(self.clients.openWindow('/notifikasi-wadah'));
 });

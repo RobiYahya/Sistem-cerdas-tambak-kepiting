@@ -4,16 +4,10 @@
 
 @section('content')
 
-@php
-    $unitCode = $selectedDevice['id'] ?? 'AQ-BOX-A1';
-    $unitName = $selectedDevice['nama'] ?? 'Unit 01 — Jerigen Bioreaktor 20L A1';
-@endphp
-
 @include('partials.wadah-page-header', [
     'breadcrumbCurrent' => 'Pusat Notifikasi & Peringatan',
     'pageTitle'         => 'Pusat Notifikasi & Peringatan',
-    'pageSubtitle'      => 'Peringatan terstruktur berbasis prioritas Kritis, Tinggi, Sedang, dan Rendah yang dipicu oleh sensor wadah.',
-    'switchRoute'       => 'notifikasi-wadah',
+    'pageSubtitle'      => 'Periksa peringatan sensor menurut tingkat prioritasnya.',
     'bellActive'        => true,
 ])
 
@@ -21,27 +15,48 @@
 <section class="notif-hero-card">
     <div class="nhc-left">
         <div class="nhc-title-row">
-            <h3>Pusat Notifikasi &amp; Peringatan Tambak</h3>
+            <h3>Peringatan aktif</h3>
             <span class="badge-butuh-tindakan" id="actionCounter">{{ $stats['butuh_tindakan'] ?? 0 }} Butuh Tindakan</span>
         </div>
-        <p>Log peringatan real-time dengan routing otomatis Push In-App, Telegram Bot API, dan WhatsApp Gateway.</p>
+        <p>Periksa peringatan aktif dan konfirmasi setelah ditangani.</p>
     </div>
 
+    @if (($stats['butuh_tindakan'] ?? 0) > 0)
     <form method="POST" action="{{ route('notifikasi-wadah.confirm-all') }}" id="formMarkAllDone">
         @csrf
-        <input type="hidden" name="kode_unit" value="{{ $unitCode }}">
+        <input type="hidden" name="kode_unit" value="{{ $selectedDevice['id'] ?? '' }}">
         <button type="submit" class="btn-tandai-semua" id="btnMarkAllDone">
             <i class="bi bi-check2-all"></i>
             <span>Tandai Semua Selesai</span>
         </button>
     </form>
+    <dialog class="release-confirm-dialog" id="confirmAllAlerts" aria-labelledby="confirmAllAlertsTitle">
+        <h2 id="confirmAllAlertsTitle">Tandai semua peringatan selesai?</h2>
+        <p>Semua peringatan aktif pada wadah ini akan dikonfirmasi dan eskalasinya dihentikan.</p>
+        <form method="dialog" class="release-actions">
+            <button type="submit" class="fz-btn-outline-green" value="cancel" autofocus>Batal</button>
+            <button type="submit" class="btn-tandai-semua" value="confirm">Tandai selesai</button>
+        </form>
+    </dialog>
+    @endif
 </section>
+
+@if ($pushKey)
+    <section class="fz-section-card" data-web-push data-key="{{ $pushKey }}" data-url="{{ route('notifikasi-wadah.push') }}">
+        <button type="button" class="fz-btn-outline-green" data-action="subscribe" hidden>Aktifkan Web Push</button>
+        <button type="button" class="fz-btn-outline-green" data-action="unsubscribe" hidden>Nonaktifkan Web Push</button>
+        <p role="status" data-push-status></p>
+    </section>
+    @push('scripts')
+        <script defer src="{{ asset('js/web-push.js') }}"></script>
+    @endpush
+@endif
 
 {{-- 2. 4 STAT CARDS PRIORITAS --}}
 <section class="notif-stats-grid">
     <div class="nstat-card nstat-kritis">
         <div class="nstat-icon-wrap"><i class="bi bi-exclamation-octagon-fill"></i></div>
-        <span class="nstat-label">Kritis (Critical)</span>
+        <span class="nstat-label">Kritis</span>
         <div class="nstat-val-row">
             <strong class="nstat-num text-red">{{ $stats['kritis'] ?? 0 }}</strong>
             <span class="nstat-unit">Peringatan</span>
@@ -50,7 +65,7 @@
 
     <div class="nstat-card nstat-tinggi">
         <div class="nstat-icon-wrap"><i class="bi bi-exclamation-triangle-fill"></i></div>
-        <span class="nstat-label">Tinggi (High)</span>
+        <span class="nstat-label">Tinggi</span>
         <div class="nstat-val-row">
             <strong class="nstat-num text-orange">{{ $stats['tinggi'] ?? 0 }}</strong>
             <span class="nstat-unit">Peringatan</span>
@@ -59,7 +74,7 @@
 
     <div class="nstat-card nstat-sedang">
         <div class="nstat-icon-wrap"><i class="bi bi-info-circle-fill"></i></div>
-        <span class="nstat-label">Sedang (Medium)</span>
+        <span class="nstat-label">Sedang</span>
         <div class="nstat-val-row">
             <strong class="nstat-num text-blue">{{ $stats['sedang'] ?? 0 }}</strong>
             <span class="nstat-unit">Peringatan</span>
@@ -68,7 +83,7 @@
 
     <div class="nstat-card nstat-rendah">
         <div class="nstat-icon-wrap"><i class="bi bi-bell-fill"></i></div>
-        <span class="nstat-label">Rendah / Info (Low)</span>
+        <span class="nstat-label">Rendah</span>
         <div class="nstat-val-row">
             <strong class="nstat-num text-slate">{{ $stats['rendah'] ?? 0 }}</strong>
             <span class="nstat-unit">Peringatan</span>
@@ -77,22 +92,21 @@
 </section>
 
 {{-- 3. TOOLBAR PENCARIAN & FILTER PRIORITAS --}}
-<section class="notif-toolbar-card">
+<form method="get" action="{{ route('notifikasi-wadah') }}#pager-notifs" class="notif-toolbar-card" id="pager-notifs">
+    <input type="hidden" name="device" value="{{ $selectedDevice['id'] }}">
     <div class="notif-search-wrap">
         <i class="bi bi-search"></i>
-        <input type="text" id="notifSearchInput" class="notif-search-input" placeholder="Cari teks notifikasi atau wadah...">
+        <input type="search" aria-label="Cari notifikasi" class="notif-search-input" name="q" value="{{ $search }}" maxlength="120" placeholder="Cari notifikasi atau wadah">
+        <button class="nft-tab-btn active" type="submit" name="priority" value="{{ $priority }}">Cari</button>
     </div>
-
-    <div class="notif-filter-tabs" id="notifFilterTabs">
-        <button type="button" class="nft-tab-btn active" data-filter="all">Semua Prioritas</button>
-        <button type="button" class="nft-tab-btn" data-filter="kritis">Kritis</button>
-        <button type="button" class="nft-tab-btn" data-filter="tinggi">Tinggi</button>
-        <button type="button" class="nft-tab-btn" data-filter="sedang">Sedang</button>
-        <button type="button" class="nft-tab-btn" data-filter="rendah">Rendah</button>
+    <div class="notif-filter-tabs">
+        @foreach (['all' => 'Semua prioritas', 'kritis' => 'Kritis', 'tinggi' => 'Tinggi', 'sedang' => 'Sedang', 'rendah' => 'Rendah'] as $level => $text)
+            <button type="submit" name="priority" value="{{ $level }}" aria-pressed="{{ $priority === $level ? 'true' : 'false' }}"
+                @class(['nft-tab-btn', 'active' => $priority === $level])>{{ $text }}</button>
+        @endforeach
     </div>
-</section>
+</form>
 
-{{-- 4. DAFTAR KARTU NOTIFIKASI DENGAN KANAL ROUTING (SESUAI FIGMA 1:1475) --}}
 <div class="notif-cards-list" id="notifCardsList">
     @foreach ($notifikasiList as $item)
         <article class="notif-item-card {{ $item['card_class'] }}"
@@ -163,53 +177,33 @@
     @endforeach
 </div>
 
-<div id="noNotifFound" style="display: none; background: #ffffff; border: 1px dashed var(--line); border-radius: 18px; padding: 48px 24px; text-align: center; margin-top: 16px;">
+<x-pager :rows="$notifikasiList" label="Halaman notifikasi" />
+@if ($notifikasiList->isEmpty())
+<div id="noNotifFound" style="background: #ffffff; border: 1px dashed var(--line); border-radius: 18px; padding: 48px 24px; text-align: center; margin-top: 16px;">
     <i class="bi bi-bell-slash" style="font-size: 32px; color: #94a3b8; display: block; margin-bottom: 12px;"></i>
     <h4 style="font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 6px;">Tidak ada notifikasi</h4>
     <p style="font-size: 13.5px; color: var(--muted);">Tidak ada log notifikasi yang cocok dengan filter atau kata kunci pencarian.</p>
 </div>
 
+@endif
 @endsection
 
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const searchInput = document.getElementById('notifSearchInput');
-    const filterTabs  = document.querySelectorAll('#notifFilterTabs .nft-tab-btn');
-    const cards       = document.querySelectorAll('.notif-item-card');
-    const noFound     = document.getElementById('noNotifFound');
-
-    let currentFilter = 'all';
-    let searchQuery   = '';
-
-    function applyFilters() {
-        let visible = 0;
-        cards.forEach(card => {
-            const matchFilter = currentFilter === 'all' || card.dataset.level === currentFilter;
-            const matchSearch = !searchQuery
-                || (card.dataset.title || '').includes(searchQuery)
-                || (card.dataset.desc || '').includes(searchQuery)
-                || (card.dataset.wadah || '').includes(searchQuery);
-
-            card.style.display = (matchFilter && matchSearch) ? '' : 'none';
-            if (matchFilter && matchSearch) visible++;
+    const markAll = document.getElementById('formMarkAllDone');
+    const confirmAll = document.getElementById('confirmAllAlerts');
+    if (markAll && typeof confirmAll?.showModal === 'function') {
+        markAll.addEventListener('submit', event => {
+            event.preventDefault();
+            confirmAll.returnValue = '';
+            confirmAll.showModal();
         });
-        if (noFound) noFound.style.display = visible === 0 ? 'block' : 'none';
+        confirmAll.addEventListener('close', () => {
+            if (confirmAll.returnValue === 'confirm') markAll.submit();
+        });
     }
 
-    searchInput?.addEventListener('input', function () {
-        searchQuery = this.value.trim().toLowerCase();
-        applyFilters();
-    });
-
-    filterTabs.forEach(btn => {
-        btn.addEventListener('click', function () {
-            filterTabs.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            currentFilter = this.dataset.filter;
-            applyFilters();
-        });
-    });
 });
 </script>
 @endpush

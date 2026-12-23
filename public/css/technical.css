@@ -1,0 +1,209 @@
+/* Shared layout for device information, diagnostics and system settings. */
+.tech-page {
+    --pad: clamp(1rem, 1.8vw, 1.5rem);
+    --space: clamp(.9rem, 1.6vw, 1.25rem);
+    color: var(--aq-ink);
+    font-size: .88rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.tech-page, .tech-stack, .tech-grid { display: grid; gap: var(--space); align-content: start; min-width: 0; }
+.tech-page :where(p, h2, h3, dl, dd, ul, fieldset, form) { margin: 0; padding: 0; }
+.tech-page :where(div, details, section, label, form, summary, fieldset) { min-width: 0; }
+.tech-page :where(section, details) { scroll-margin-block-start: 5rem; }
+.tech-grid { grid-template-columns: minmax(0, 1.5fr) minmax(19rem, 1fr); align-items: start; }
+.tech-card {
+    padding: var(--pad);
+    border-radius: var(--aq-radius);
+    background: white;
+    border: 1px solid var(--aq-line);
+    box-shadow: 0 2px 4px #1d463405;
+    container-type: inline-size;
+}
+.tech-heading, .tech-actions, .tech-button, .tech-link, .tech-icon, .tech-hint,
+.tech-overview > div > :is(strong, span), .tech-channels dt { display: flex; align-items: center; gap: .65rem; }
+.tech-heading { margin-bottom: 1rem; }
+.tech-heading h2 { font-size: 1.06rem; font-weight: 650; letter-spacing: -.025em; line-height: 1.4; color: var(--aq-ink); }
+.tech-icon {
+    width: 2.35rem; height: 2.35rem; flex: none; justify-content: center;
+    border-radius: .75rem; font-size: 1.13rem; color: var(--aq-teal); background: var(--aq-teal-soft);
+}
+.tech-intro, .tech-caption, .tech-more p, .tech-more ol { color: var(--aq-muted); font-size: .82rem; }
+.tech-intro { margin: -.25rem 0 1.1rem; }
+.tech-caption:not(:empty), .tech-more ol { margin-block: .8rem; }
+.tech-hint {
+    border-radius: .75rem; padding: .8rem .9rem; margin-top: 1rem;
+    color: #36584a; background: #f0f7f3; font-size: .81rem; align-items: flex-start;
+}
+.tech-hint i { font-size: .97rem; line-height: 1.3; }
+.tech-actions { flex-wrap: wrap; margin-top: 1.1rem; gap: .65rem 1rem; }
+.tech-actions.end { justify-content: flex-end; }
+.tech-button, .tech-link {
+    display: inline-flex; text-decoration: none; font: 600 .83rem/1.4 Poppins, sans-serif;
+    color: var(--aq-teal); max-width: 100%; gap: .5rem; cursor: pointer;
+}
+.tech-button {
+    min-height: 44px; width: fit-content; border: 1px solid #c8ddd3;
+    border-radius: var(--aq-control-radius); justify-content: center; background: white;
+    padding: .65rem 1rem; text-align: center;
+}
+.tech-button i { font-size: 1.05rem; }
+.tech-button:hover { background: #edf8f0; }
+.tech-button.primary { color: white; background: var(--aq-dark); border-color: var(--aq-dark); }
+.tech-button.primary:hover { background: var(--aq-teal); }
+.tech-button.danger { border-color: #f0c6c6; color: #ac3434; }
+.tech-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tech-card > .tech-link { margin-top: 1rem; }
+.tech-button:disabled { opacity: .6; cursor: wait; }
+.tech-overview {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 1rem;
+    padding: var(--pad); border-radius: var(--aq-radius); color: white;
+    background: var(--aq-dark);
+}
+.tech-overview > div { flex: 1 1 9rem; display: grid; gap: .4rem; }
+.tech-overview > div:last-of-type { flex-grow: 1.35; flex-basis: 12rem; }
+.tech-overview > div + div { padding-left: var(--pad); border-left: 1px solid #ffffff30; }
+.tech-overview > div > span { font-size: .8rem; color: #c9e1d4; gap: .45rem; }
+.tech-overview i { font-size: 1rem; }
+.tech-overview > div > strong { font-size: 1.04rem; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.tech-overview .tech-button { border-color: #ffffff50; background: #ffffff0e; color: white; }
+.tech-overview .tech-button:hover { background: #ffffff24; }
+.tech-dot, .tech-overview [data-state]::before { content: ''; flex: none; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: #f4c46a; }
+.tech-dot.on, .tech-overview [data-state=online]::before { background: #9ce081; }
+
+.tech-facts { display: grid; font-size: .83rem; }
+.tech-facts > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; padding-block: .78rem; border-bottom: 1px solid #e9eef1; }
+.tech-facts > div:first-child { padding-top: .15rem; }
+.tech-facts > div:last-child { border: 0; padding-bottom: .15rem; }
+.tech-facts dt { color: var(--aq-muted); }
+.tech-facts dd { margin-left: auto; text-align: right; max-width: 100%; font-weight: 550; font-variant-numeric: tabular-nums; }
+.tech-page .tech-mqtt code { overflow-wrap: anywhere; }
+.tech-facts code, .tech-more code { font: .82rem/1.45 ui-monospace, monospace; color: #24543d; }
+.tech-mqtt { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.tech-mqtt > div { display: block; padding: 0; border: none; }
+.tech-mqtt dd { text-align: left; margin-top: .25rem; }
+.tech-mqtt > div:last-child { grid-column: 1/-1; }
+.tech-channels dt i { color: var(--aq-teal); font-size: 1rem; }
+.tech-channels .bi-telegram { color: #147bb5; }
+.tech-log { list-style: none; font-size: .84rem; }
+.tech-log li + li { padding-top: .8rem; border-top: 1px solid var(--aq-line); margin-top: .8rem; }
+.tech-log time { display: block; color: var(--aq-muted); font-size: .77rem; }
+.tech-empty { display: flex; gap: .6rem; color: var(--aq-muted); }
+.tech-empty i { color: var(--aq-teal); }
+
+.tech-sensors { display: grid; gap: .6rem; }
+.tech-fold { border: 1px solid var(--aq-line); border-radius: .85rem; overflow: clip; }
+.tech-fold[open] { border-color: #aed2bd; }
+.tech-fold > summary, .tech-more > summary {
+    display: flex; align-items: center; gap: .75rem; cursor: pointer;
+    min-height: 46px; font-weight: 600; list-style: none; line-height: 1.45;
+}
+.tech-page summary::-webkit-details-marker { display: none; }
+.tech-page summary::after {
+    content: ''; flex: none; margin: -.2rem .25rem 0 auto; width: .47rem; height: .47rem;
+    border: solid var(--aq-muted); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
+}
+.tech-page details[open] > summary::after { transform: rotate(225deg); margin-top: .2rem; }
+.tech-fold > summary { padding: .8rem .95rem; }
+.tech-fold > summary::after { margin-left: .2rem; }
+.tech-fold[open] > summary, .tech-fold > summary:hover { background: #f5faf7; }
+.tech-summary-title { flex: 1; min-width: 0; }
+.tech-summary-title small, .tech-count { display: block; font-size: .76rem; line-height: 1.5; font-weight: 400; color: var(--aq-muted); }
+.tech-summary-title .is-fault { color: #a12c27; }
+.tech-value { font-weight: 600; font-size: .96rem; font-variant-numeric: tabular-nums; color: var(--aq-teal); }
+.tech-icon[data-sensor-type=suhu] { background: #fff1e5; color: #b95716; }
+.tech-icon[data-sensor-type=do], .tech-icon[data-sensor-type=level_air] { background: #e9f5fc; color: #246b99; }
+.tech-icon[data-sensor-type=salinitas] { background: #f1eeff; color: #7258af; }
+.tech-icon[data-sensor-type=kekeruhan] { background: #fbf3dc; color: #895e14; }
+.tech-fold-body { padding: 1rem; }
+.tech-fold-body > .tech-hint { margin-top: 0; }
+.tech-fold-body .tech-facts { margin-block: 1rem; }
+.tech-more { margin-top: 1rem; border-top: 1px solid var(--aq-line); }
+.tech-more > summary { color: var(--aq-teal); font-size: .87rem; padding-block: .7rem; }
+.tech-more ol { padding-left: 1.4rem; }
+.tech-more li + li { margin-top: .5rem; }
+.tech-more + .tech-more { margin-top: 0; }
+.tech-more[open] + .tech-more { margin-top: 1rem; }
+.tech-activation { margin: 0; padding-block: .4rem; }
+.tech-activation > summary { color: var(--aq-ink); }
+.tech-activation form { padding-bottom: .8rem; }
+
+.tech-form:not(.tech-stack) { display: grid; gap: .9rem; }
+.tech-form label:not(.device-check, .tech-check) { display: grid; align-content: start; gap: .35rem; font-size: .83rem; font-weight: 550; }
+.tech-form small { color: var(--aq-muted); font-size: .76rem; font-weight: 400; }
+.tech-form :is(input:not([type=checkbox],[type=hidden]), textarea, select) {
+    width: 100%; min-width: 0; min-height: 44px; border: 1px solid #c9d6dc;
+    border-radius: .65rem; padding: .6rem .7rem; background: white;
+    color: var(--aq-ink); font: 400 .9rem/1.5 Poppins, sans-serif; box-sizing: border-box;
+}
+.tech-form textarea { resize: vertical; }
+.tech-form :is(input, textarea, select):focus-visible { outline: 2px solid #77bc97; outline-offset: 1px; border-color: var(--aq-teal); }
+.tech-input-unit { position: relative; }
+.tech-form .tech-input-unit input[type=number] { padding-right: 4rem; }
+.tech-input-unit span { position: absolute; right: .85rem; top: 50%; transform: translateY(-50%); color: var(--aq-muted); font-weight: 400; }
+.tech-fields, .tech-page .device-sensor-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .9rem; }
+.tech-page .device-sensor-options { padding: 0; border: 0; gap: .45rem; }
+.tech-page .device-sensor-options p { grid-column: 1 / -1; font-size: .8rem; }
+.tech-page .device-sensor-options legend { font-size: .83rem; padding: 0 0 .55rem; }
+.tech-page .device-sensor-options .device-check { margin: 0; border: 1px solid var(--aq-line); font-size: .81rem; }
+.tech-page .device-check:has(:checked) { border-color: #b0d8c1; }
+.tech-check { display: flex; align-items: center; gap: .55rem; font-size: .83rem; }
+.tech-check input { accent-color: var(--aq-teal); width: 1.1rem; height: 1.1rem; flex: none; }
+.tech-form > .tech-actions { margin-top: .25rem; }
+.tech-form fieldset { border: 1px solid var(--aq-line); border-radius: .7rem; padding: .8rem; }
+.tech-form legend { padding-inline: .25rem; font-weight: 600; }
+.tech-form fieldset p { margin-bottom: .5rem; }
+.tech-form fieldset .tech-fields { margin-top: .6rem; }
+.tech-form .tech-limits { border: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; padding: 0; }
+.tech-form .tech-limits + .tech-limits { margin-top: 1rem; }
+.tech-limits legend { padding: 0; }
+.tech-form .tech-limits label:not(.device-check) { color: var(--aq-muted); }
+.tech-form .tech-limits input[type=number] { appearance: textfield; padding-inline: .4rem; }
+.tech-limits input::-webkit-inner-spin-button { appearance: none; }
+
+@container (max-width: 44rem) {
+    .tech-mqtt { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@container (max-width: 28rem) {
+    .tech-fields, .tech-page .device-sensor-options, .tech-mqtt { grid-template-columns: minmax(0,1fr); }
+    .tech-button { width: 100%; }
+    .tech-fold > summary { padding: .75rem; gap: .55rem; }
+    .tech-icon { width: 2.05rem; height: 2.05rem; font-size: 1rem; }
+    .tech-value { font-size: .85rem; }
+    .tech-fold-body { padding: .8rem; }
+    .tech-summary-title { font-size: .82rem; }
+    .tech-count { font-size: .7rem; }
+    .tech-form .tech-limits { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .tech-actions { gap: .7rem; }
+}
+@container (max-width: 21rem) {
+    .tech-facts { font-size: .8rem; }
+    .tech-facts > div { gap: .25rem .45rem; }
+    .tech-facts:not(.tech-mqtt) > div { padding-block: .65rem; }
+    .tech-heading h2 { font-size: 1rem; }
+}
+@container (max-width: 18.5rem) {
+    .tech-facts > div { display: grid; gap: .15rem; }
+    .tech-facts dd { margin-left: 0; text-align: left; }
+    .tech-fold > summary .tech-icon, .tech-count { display: none; }
+}
+@media (min-width: 821px) and (max-width: 1060px), (max-width: 740px) {
+    .tech-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1140px) {
+    .tech-overview { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .tech-overview > div + div { padding: 0; border: 0; }
+    .tech-overview > div > strong { font-size: .93rem; }
+    .tech-overview > div > span { font-size: .75rem; }
+}
+@media (max-width: 820px) {
+    .tech-form :is(input:not([type=checkbox]), textarea, select) { font-size: 1rem; }
+}
+@media (max-width: 460px) {
+    .tech-overview { gap: .9rem .65rem; }
+    .tech-overview > div > strong { font-size: .86rem; text-wrap: balance; }
+    .tech-overview > div { align-self: start; }
+    .tech-overview [data-state], .tech-overview > div:first-child strong { gap: .4rem; }
+    .tech-overview > div > span { font-size: .72rem; }
+    .tech-overview .tech-button { width: 100%; padding: .4rem; font-size: .78rem; }
+}

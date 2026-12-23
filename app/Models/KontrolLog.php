@@ -23,13 +23,17 @@ class KontrolLog extends Model
         'mqtt_topic',
         'qos',
         'catatan',
+        'event_key',
+        'outcome',
+        'expires_at',
     ];
 
     protected function casts(): array
     {
         return [
             'executed_at' => 'datetime',
-            'skor_fuzzy'  => 'float',
+            'expires_at' => 'datetime',
+            'skor_fuzzy' => 'float',
         ];
     }
 

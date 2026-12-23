@@ -1,0 +1,30 @@
+@import "@fontsource/poppins/latin-400.css";
+@import "@fontsource/poppins/latin-500.css";
+@import "@fontsource/poppins/latin-600.css";
+@import "@fontsource/poppins/latin-700.css";
+@import "bootstrap-icons/font/bootstrap-icons.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../views/profil.blade.php";
+@source "../views/mobile-pwa.blade.php";
+@source "../views/perangkat-index.blade.php";
+
+@plugin "daisyui" {
+    themes: light --default;
+    include: button, card, badge;
+    prefix: aq-;
+}
+
+:root {
+    --color-primary: #13633f;
+    --color-primary-content: white;
+    --color-base-content: #0d1b30;
+    --color-base-300: #e0e5e9;
+    --radius-box: 1.25rem;
+    --radius-field: .65rem;
+}
+
+.aq-btn { padding-inline: 1.15rem; min-height: 44px; text-decoration: none; font-family: inherit; cursor: pointer; }
+.aq-btn-primary:not(.aq-btn-outline) { color: var(--color-primary-content); }
+.aq-badge { padding: .25rem .65rem; border-radius: 2rem; font-size: .78rem; font-weight: 600; }
+.aq-card { background: white; border: 1px solid var(--color-base-300); }

@@ -4,134 +4,136 @@ namespace App\Http\Controllers;
 
 use App\Models\Jerigen;
 use App\Models\Notifikasi;
-use App\Services\FuzzyMamdaniService;
+use App\Models\SensorLog;
+use App\Services\DeviceProvisioning;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 abstract class Controller
 {
+    protected function paginateCollection(Collection $items, int $size, string $name, string $fragment): LengthAwarePaginator
+    {
+        $page = LengthAwarePaginator::resolveCurrentPage($name);
+
+        return (new LengthAwarePaginator(
+            $items->forPage($page, $size)->values(), $items->count(), $size, $page,
+            ['path' => request()->url(), 'pageName' => $name]
+        ))->withQueryString()->fragment($fragment);
+    }
+
     protected function currentRole(): string
     {
-        return session('user_role', 'teknisi');
+        return auth()->user()?->aquaCrabRole() ?? 'nelayan';
     }
 
     protected function isTeknisi(): bool
     {
-        return $this->currentRole() === 'teknisi';
+        return auth()->user()?->hasTechnicalAccess() ?? false;
+    }
+
+    protected function permittedJerigens(bool $includePending = false): Builder
+    {
+        $query = $includePending ? Jerigen::query() : Jerigen::query()->registered();
+
+        if (! $this->isTeknisi()) {
+            return $query->whereHas('nelayan', fn (Builder $owners) => $owners->where('user_id', auth()->id()));
+        }
+
+        return $query;
     }
 
     protected function accessibleJerigens(): Collection
     {
-        $query = Jerigen::with(['nelayan', 'kepitings', 'latestSensorLog'])->orderBy('nomor_unit');
-
-        if (! $this->isTeknisi()) {
-            $nelayanUnits = (clone $query)->whereIn('kode_unit', ['AQ-BOX-A1', 'AQ-BOX-B2'])->get();
-            if ($nelayanUnits->isNotEmpty()) {
-                return $nelayanUnits;
-            }
-        }
-
-        return $query->get();
+        return $this->permittedJerigens()->with(['nelayan', 'kepitings', 'latestSensorLog'])->orderBy('nomor_unit')->get();
     }
 
-    protected function formatJerigenCard(Jerigen $j, ?FuzzyMamdaniService $fuzzy = null): array
+    protected function formatJerigenCard(Jerigen $j): array
     {
-        $fuzzy ??= new FuzzyMamdaniService();
         $log = $j->latestSensorLog;
 
-        $ph = $log ? (float) $log->nilai_ph : 7.80;
-        $sal = $log ? (float) $log->salinitas_ppt : 26.4;
-        $do = $log ? (float) $log->do_mgl : 6.10;
-        $suhu = $log ? (float) $log->suhu_c : 28.6;
-        $ntu = $log ? (float) $log->turbiditas_ntu : 18.0;
-        $level = $log ? (float) $log->level_air : 82.0;
+        $ph = $log?->nilai_ph;
+        $sal = $log?->salinitas_ppt;
+        $do = $log?->do_mgl;
+        $suhu = $log?->suhu_c;
+        $ntu = $log?->turbiditas_ntu;
+        $level = $log?->level_air;
 
-        $skor = $log ? (float) $log->skor_fuzzy : 78.6;
-        $statusFuzzy = $log ? $log->status_fuzzy : $fuzzy->classifySka($skor);
+        $skor = $log?->skor_fuzzy;
+        $statusFuzzy = $log?->status_fuzzy ?? 'Belum ada data';
 
         $kepitingAktif = $j->kepitings->where('status', 'aktif');
-        $jumlahKepiting = max(1, $kepitingAktif->count());
-        $beratRata = $kepitingAktif->avg('berat_awal') ?: 185.5;
+        $jumlahKepiting = $kepitingAktif->count();
+        $beratRata = $kepitingAktif->avg('berat_awal');
 
-        $isOnline = $j->status_koneksi === 'online';
-        $lastSeen = $j->last_seen_at ? $j->last_seen_at->diffForHumans() : 'Baru saja';
+        $lastSeen = $j->last_seen_at?->diffForHumans() ?? 'Belum terhubung';
 
         return [
-            'db_id'            => $j->id,
-            'id'               => $j->kode_unit,
-            'token'            => $j->api_token,
-            'nama'             => $j->nama,
-            'tipe'             => $j->tipe ?: 'Bioreaktor Mini 20L',
-            'lokasi'           => $j->lokasi,
-            'kapasitas'        => $j->kapasitas ?: 20,
-            'petambak'         => $j->nelayan?->nama ?? 'Pak Robi (Petambak Binaan)',
-            'populasi'         => "{$jumlahKepiting} ekor Scylla serrata (" . number_format($beratRata, 1, '.', '') . "g · {$j->kapasitas}L)",
-            'rssi'             => ($j->rssi ?? -68) . ' dBm',
-            'rssi_num'         => $j->rssi ?? -68,
-            'uptime'           => $j->uptime_formatted,
-            'firmware'         => $j->firmware_version ?: 'v2.4.1-esp32',
-            'baterai'          => 'Adaptor 12V 5A',
-            'status'           => $isOnline ? 'online' : 'offline',
-            'last_seen'        => $lastSeen,
-            'kualitas'         => strtoupper($statusFuzzy),
-            'kualitas_label'   => $statusFuzzy,
-            'indeks'           => round($skor, 1),
-            'ik'               => $log ? round((float) $log->ik, 1) : 76.4,
-            'io'               => $log ? round((float) $log->io, 1) : 81.2,
-            'if_fisik'         => $log ? round((float) $log->if_fisik, 1) : 84.5,
-            'ph'               => number_format($ph, 2, ',', '.'),
-            'ph_raw'           => $ph,
-            'suhu'             => number_format($suhu, 1, ',', '.') . ' °C',
-            'suhu_raw'         => $suhu,
-            'do'               => number_format($do, 2, ',', '.'),
-            'do_raw'           => $do,
-            'salinitas'        => number_format($sal, 1, ',', '.') . ' ppt',
-            'sal_raw'          => $sal,
-            'ntu_raw'          => $ntu,
-            'level_raw'        => $level,
-            'mode_kontrol'     => $j->mode_kontrol ?: 'auto',
+            'db_id' => $j->id,
+            'owner_id' => $j->nelayan_id,
+            'recorded_at' => $log?->recorded_at?->copy()->timezone('Asia/Jakarta')->format('d/m H:i'),
+            'battery_percent' => $j->battery_percent,
+            'id' => $j->kode_unit,
+            'nama' => $j->nama,
+            'tipe' => $j->tipe ?: 'Bioreaktor Mini 20L',
+            'lokasi' => $j->lokasi,
+            'kapasitas' => $j->kapasitas ?: 20,
+            'petambak' => $j->nelayan?->nama ?? 'Belum ditetapkan',
+            'populasi' => $jumlahKepiting > 0 ? "{$jumlahKepiting} ekor Scylla serrata (".number_format((float) $beratRata, 1, '.', '')."g · {$j->kapasitas}L)" : 'Belum ada kepiting tercatat',
+            'rssi' => $j->last_seen_at && $j->rssi < 0 ? $j->rssi.' dBm' : '—',
+            'rssi_num' => $j->last_seen_at && $j->rssi < 0 ? $j->rssi : null,
+            'uptime' => $j->uptime_formatted,
+            'firmware' => $j->firmware_version,
+            'status' => $this->deviceTelemetryStatus($j),
+            'last_seen' => $lastSeen,
+            'kualitas' => strtoupper($statusFuzzy),
+            'kualitas_label' => $statusFuzzy,
+            'indeks' => $skor === null ? null : round($skor, 1),
+            'ik' => $log?->ik,
+            'io' => $log?->io,
+            'if_fisik' => $log?->if_fisik,
+            'ph' => $ph === null ? '—' : number_format($ph, 2, ',', '.'),
+            'ph_raw' => $ph,
+            'suhu' => $suhu === null ? '—' : number_format($suhu, 1, ',', '.').' °C',
+            'suhu_raw' => $suhu,
+            'do' => $do === null ? '—' : number_format($do, 2, ',', '.'),
+            'do_raw' => $do,
+            'salinitas' => $sal === null ? '—' : number_format($sal, 1, ',', '.').' ppt',
+            'sal_raw' => $sal,
+            'ntu_raw' => $ntu,
+            'level_raw' => $level,
+            'mode_kontrol' => $j->mode_kontrol ?: 'auto',
         ];
     }
 
     /**
      * Siapkan konteks bersama untuk header, sidebar, pemilih unit, dan drawer notifikasi.
      */
-    protected function buildSharedContext(Request $request, bool $fallbackFirst = true): array
+    protected function buildSharedContext(Request $request, bool $useSessionSelection = true): array
     {
-        $fuzzy = new FuzzyMamdaniService();
         $jerigens = $this->accessibleJerigens();
-        $devices = $jerigens->map(fn (Jerigen $j) => $this->formatJerigenCard($j, $fuzzy))->values()->all();
-
-        $requestedCode = $request->query('device');
-        if ($requestedCode === null && $fallbackFirst) {
-            $requestedCode = session('selected_device_id');
-        }
+        $devices = $jerigens->map(fn (Jerigen $j) => $this->formatJerigenCard($j))->values()->all();
 
         $selectedModel = null;
-        if ($requestedCode && $jerigens->isNotEmpty()) {
-            $selectedModel = $jerigens->firstWhere('kode_unit', $requestedCode);
-        }
-        if (! $selectedModel && $fallbackFirst && $jerigens->isNotEmpty()) {
-            $selectedModel = $jerigens->first();
+        if ($request->query->has('device')) {
+            $code = $request->query('device');
+            abort_unless(is_string($code) && $code !== '', 404);
+            $selectedModel = $jerigens->firstWhere('kode_unit', $code);
+            abort_unless($selectedModel, 404);
+        } elseif ($useSessionSelection && $code = $request->session()->get('selected_device_id')) {
+            $selectedModel = $jerigens->firstWhere('kode_unit', $code);
+            if (! $selectedModel) {
+                $request->session()->forget('selected_device_id');
+            }
         }
 
-        $selectedDevice = $selectedModel ? $this->formatJerigenCard($selectedModel, $fuzzy) : null;
-
+        $selectedDevice = $selectedModel ? $this->formatJerigenCard($selectedModel) : null;
         if ($selectedDevice) {
-            session([
-                'selected_device_id' => $selectedDevice['id'],
-                'has_device'         => true,
-            ]);
+            $request->session()->put('selected_device_id', $selectedDevice['id']);
         }
 
         $jerigenIds = $jerigens->pluck('id')->all();
-        $drawerNotifs = Notifikasi::with('jerigen')
-            ->whereIn('jerigen_id', $jerigenIds)
-            ->orderByRaw("CASE WHEN status_konfirmasi = 'pending' THEN 0 ELSE 1 END")
-            ->orderByDesc('triggered_at')
-            ->limit(8)
-            ->get();
-
         $unreadNotifCount = Notifikasi::whereIn('jerigen_id', $jerigenIds)
             ->where('status_konfirmasi', 'pending')
             ->count();
@@ -141,31 +143,32 @@ abstract class Controller
             : $unreadNotifCount;
 
         return [
-            'userRole'            => $this->currentRole(),
-            'isTeknisi'           => $this->isTeknisi(),
-            'jerigens'            => $jerigens,
-            'devices'             => $devices,
-            'selectedModel'       => $selectedModel,
-            'selectedDevice'      => $selectedDevice,
-            'drawerNotifs'        => $drawerNotifs,
-            'unreadNotifCount'    => $unreadNotifCount,
+            'userRole' => $this->currentRole(),
+            'isTeknisi' => $this->isTeknisi(),
+            'jerigens' => $jerigens,
+            'devices' => $devices,
+            'selectedModel' => $selectedModel,
+            'selectedDevice' => $selectedDevice,
+            'unreadNotifCount' => $unreadNotifCount,
             'selectedUnreadCount' => $selectedUnreadCount,
-            'menus'               => $this->getSidebarMenus($selectedDevice['id'] ?? null),
         ];
     }
 
-    protected function getSidebarMenus(?string $deviceId = null): array
+    protected function deviceTelemetryStatus(Jerigen $device): string
     {
-        $dashUrl = $deviceId ? route('dashboard', ['device' => $deviceId]) : route('dashboard');
+        return app(DeviceProvisioning::class)->status($device)['state'];
+    }
 
-        $menus = [
-            ['label' => 'Dashboard',        'icon' => 'bi-grid-fill',         'route' => 'dashboard',        'url' => $dashUrl],
-            ['label' => 'Inferensi Fuzzy',  'icon' => 'bi-water',             'route' => 'inferensi-fuzzy',  'url' => route('inferensi-fuzzy')],
-            ['label' => 'Riwayat Sensor',   'icon' => 'bi-file-earmark-text', 'route' => 'riwayat-sensor',   'url' => route('riwayat-sensor')],
-            ['label' => 'Kontrol Aktuator', 'icon' => 'bi-sliders',           'route' => 'kontrol-aktuator', 'url' => route('kontrol-aktuator')],
-            ['label' => 'Notifikasi',       'icon' => 'bi-bell',              'route' => 'notifikasi-wadah', 'url' => route('notifikasi-wadah')],
+    /** @return array{ph: ?float, salinitas: ?float, do: ?float, suhu: ?float, kekeruhan: ?float, level_air: ?float} */
+    protected function sensorInputs(?SensorLog $log): array
+    {
+        return [
+            'ph' => $log?->nilai_ph,
+            'salinitas' => $log?->salinitas_ppt,
+            'do' => $log?->do_mgl,
+            'suhu' => $log?->suhu_c,
+            'kekeruhan' => $log?->turbiditas_ntu,
+            'level_air' => $log?->level_air,
         ];
-
-        return $menus;
     }
 }

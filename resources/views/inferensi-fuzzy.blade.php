@@ -1,46 +1,105 @@
 @extends('layouts.app')
 
-@section('title', 'Analisa & Inferensi Fuzzy')
+@section('title', 'Analisis Kualitas Air')
 
 @section('content')
 
 @php
-    $unitCode = $selectedDevice['id'] ?? 'AQ-BOX-A1';
-    $unitName = $selectedDevice['nama'] ?? 'Unit 01 — Jerigen Bioreaktor 20L A1';
+    $unitCode = $selectedDevice['id'] ?? null;
+    $unitName = $selectedDevice['nama'] ?? 'DS18B20 test-01';
 @endphp
 
 @include('partials.wadah-page-header', [
-    'breadcrumbCurrent' => 'Analisa & Inferensi Fuzzy',
-    'pageTitle'         => 'Analisa & Inferensi Fuzzy',
-    'pageSubtitle'      => "Visualisasi 4 tahap Hierarchical Fuzzy Logic Controller pada Bioreaktor Jerigen 20L (Scylla serrata) — dieksekusi di ESP32 dan diterima Laravel melalui topik crab/{$unitCode}/fuzzy (QoS 1).",
-    'switchRoute'       => 'inferensi-fuzzy',
+    'breadcrumbCurrent' => 'Analisis Kualitas Air',
+    'pageTitle'         => 'Analisis & Inferensi Fuzzy',
+    'pageSubtitle'      => 'Lihat kondisi air, pembacaan terakhir, dan dasar rekomendasi.',
 ])
 
-{{-- 1. BANNER EKSEKUSI FUZZY DI MIKROKONTROLER ESP32 (EDGE COMPUTING) --}}
+@if ($fuzzyAvailable)
 <section class="fz-edge-banner">
     <div class="fz-edge-icon">
-        <i class="bi bi-cpu"></i>
+        <img src="{{ asset('images/figma/fuzzy-chip.svg') }}" alt="">
     </div>
     <div class="fz-edge-body">
         <div class="fz-edge-top">
-            <h3>Eksekusi Fuzzy di Mikrokontroler ESP32 (Edge Computing)</h3>
-            <span class="fz-mqtt-pill">MQTT: crab/{{ $unitCode }}/fuzzy &middot; QoS 1</span>
+            <h3>Penelusuran inferensi di Laravel</h3>
+            <span class="fz-mqtt-pill">Perangkat fisik</span>
         </div>
         <p>
-            Sesuai arsitektur resmi tesis, mesin inferensi fuzzy berjalan langsung di embedded system ESP32. Alur data resmi adalah
-            <strong>ESP32 &rarr; MQTT Broker &rarr; Laravel Backend &rarr; Aplikasi</strong>. Aplikasi web memvisualisasikan derajat keanggotaan, sub-indeks FIS-1 s/d FIS-3, aturan aktif R1–R54 / A1–A14, serta skor akhir Centroid SKA secara sinkron.
+            Empat tahap berikut menunjukkan cara sistem mengubah enam pembacaan menjadi satu skor. Hasil model tindakan adalah {{ $eval['aksi_ringkas'] ?: 'melanjutkan pemantauan' }}.
         </p>
-        <div class="fz-topic-chips">
-            <span class="fz-topic-chip">telemetry QoS 1</span>
-            <span class="fz-topic-chip">fuzzy QoS 1</span>
-            <span class="fz-topic-chip">actuator/state QoS 1</span>
-            <span class="fz-topic-chip">actuator/cmd QoS 2</span>
-            <span class="fz-topic-chip">config QoS 2</span>
-            <span class="fz-topic-chip">alert QoS 2</span>
-            <span class="fz-topic-chip">status QoS 1 (LWT &gt; 15m)</span>
-        </div>
     </div>
 </section>
+@endif
+
+@if ($selectedDevice || $legacy)
+    <section class="fz-section-card" aria-labelledby="water-summary">
+        <h2 id="water-summary">Ringkasan kualitas air</h2>
+        @if ($fuzzyAvailable)
+            <p><strong>{{ $agregasi['status'] }} · {{ $agregasi['format'] }} dari 100</strong></p>
+            <h3>Rekomendasi tindakan</h3>
+            <p>{{ match ($agregasi['status']) {
+                'Buruk' => 'Periksa kondisi wadah dan pembacaan sensor segera. Hubungi teknisi untuk menentukan penanganan yang aman.',
+                'Kurang Baik' => 'Periksa parameter di bawah dan bandingkan dengan pengukuran lapangan sebelum menyesuaikan kondisi air.',
+                default => 'Lanjutkan pemantauan dan perhatikan perubahan pembacaan dari waktu ke waktu.',
+            } }}</p>
+        @else
+            <p><strong>Skor belum tersedia.</strong> {{ match (true) {
+                $latestStatus === 'sensor_fault' => 'Periksa gangguan sensor di halaman Diagnostik & Kalibrasi.',
+                !$complete => 'Analisis membutuhkan pembacaan lengkap dari enam sensor.',
+                !$fresh => 'Pembacaan terakhir sudah kedaluwarsa. Periksa koneksi perangkat.',
+                default => 'Periksa koneksi, status perangkat, atau pengaturan batas fuzzy.',
+            } }}</p>
+        @endif
+        @if ($sampleAt)
+            <p>Pembacaan terakhir {{ $sampleAt->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB.</p>
+        @endif
+        <dl class="release-facts">
+            @foreach ($parameters as $sensor => $parameter)
+                <div><dt>{{ $parameter['short'] }}</dt><dd>{{ $inputs[$sensor] === null ? 'Belum ada data' : number_format($inputs[$sensor], 2, ',', '.') . ($sensor === 'ph' ? '' : ' ' . $parameter['unit']) }}</dd></div>
+            @endforeach
+        </dl>
+    </section>
+
+    <section class="fz-section-card">
+        <h2>Riwayat {{ strtolower($historyLabel) }}</h2>
+        @if ($history->contains(fn ($reading) => $reading['value'] !== null))
+            <div class="prototype-plot">
+                <canvas id="ska-history" role="img" aria-label="Grafik {{ strtolower($historyLabel) }} dari {{ $history->count() }} pembacaan"></canvas>
+            </div>
+            @push('styles')
+                <link rel="stylesheet" href="{{ asset('css/prototype-monitor.css') }}">
+            @endpush
+            @push('scripts')
+                <script>
+                    document.addEventListener('DOMContentLoaded', () => {
+                        if (!window.Chart) return;
+                        new window.Chart(document.getElementById('ska-history'), {
+                            type: 'line',
+                            data: {
+                                labels: {{ Illuminate\Support\Js::from($history->map(fn ($sample) => Illuminate\Support\Carbon::parse($sample['time'])->timezone('Asia/Jakarta')->format('d/m H:i:s'))) }},
+                                datasets: [{label: {{ Illuminate\Support\Js::from($historyLabel . ' (' . $historyUnit . ')') }}, data: {{ Illuminate\Support\Js::from($history->pluck('value')) }}, borderColor: '#13633f', backgroundColor: '#13633f12', fill: true, pointRadius: 2, borderWidth: 2, spanGaps: false}],
+                            },
+                            options: {maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {ticks: {maxTicksLimit: 4, maxRotation: 0}, grid: {display: false}}, y: {{ Illuminate\Support\Js::from($historyUnit === '/100' ? ['min' => 0, 'max' => 100] : ['title' => ['display' => true, 'text' => $historyUnit]]) }}}},
+                        });
+                    });
+                </script>
+            @endpush
+        @else
+            <p>Grafik tersedia setelah perangkat mengirim pembacaan yang valid.</p>
+        @endif
+        @if ($unitCode)
+            <a href="{{ route('riwayat-sensor', ['device' => $unitCode]) }}">Buka riwayat pembacaan</a>
+        @endif
+    </section>
+@else
+    @include('partials.module-empty', ['title' => 'Belum ada perangkat', 'description' => 'Hubungkan satu wadah dari Perangkat Saya untuk melihat analisis.'])
+@endif
+
+@if ($fuzzyAvailable)
+<details class="release-disclosure" open>
+    <summary>Detail perhitungan fuzzy dan pengaman aktuator</summary>
+
 
 {{-- 2. TAHAP 1 — FUZZIFIKASI 6 PARAMETER SENSOR & KURVA TRAPESIUM [a, b, c, d] --}}
 <section class="fz-section-card">
@@ -53,7 +112,7 @@
         @if ($isTeknisi)
             <a href="{{ route('pengaturan', ['device' => $unitCode]) }}" class="fz-btn-outline-green">
                 <i class="bi bi-sliders"></i>
-                <span>Ubah Batas [a,b,c,d] (QoS 2)</span>
+                <span>Pengaturan batas fuzzy</span>
             </a>
         @endif
     </div>
@@ -107,7 +166,7 @@
     <section class="fz-section-card" style="margin-bottom:0;">
         <span class="fz-stage-badge">TAHAP 2</span>
         <h2 style="margin-top:8px; font-size:18px; font-weight:700;">Indeks Sub-FIS Hierarkis (FIS-1 s/d FIS-3)</h2>
-        <p style="font-size:12.5px; color:#64748b; margin-top:4px;">Agregasi parsial dari masing-masing kelompok sensor pada ESP32.</p>
+        <p style="font-size:12.5px; color:#64748b; margin-top:4px;">Agregasi parsial dari setiap kelompok sensor.</p>
 
         <div class="fz-subfis-list">
             @foreach ($subSistem as $sub)
@@ -161,6 +220,20 @@
                 </div>
             </div>
         </div>
+        @php
+            $centroidCurve = implode(' ', array_map(fn (array $point): string => (12 + 3 * $point['z']) . ',' . (78 - 64 * $point['mu']), $agregasi['curve']));
+            $centroidPosition = 12 + 3 * $agregasi['skor'];
+        @endphp
+        <figure class="release-centroid">
+            <svg viewBox="0 0 326 94" role="img" aria-label="Kurva agregasi dengan centroid pada skor {{ $agregasi['format'] }}">
+                <path d="M12,12 V78 H312" fill="none" stroke="#aac4d1"/>
+                <polyline points="{{ $centroidCurve }}" fill="none" stroke="#7fe1cb" stroke-width="2"/>
+                <line x1="{{ $centroidPosition }}" y1="10" x2="{{ $centroidPosition }}" y2="78" stroke="#fff" stroke-dasharray="3 3"/>
+                <text x="12" y="91" fill="#fff" font-size="10">0</text>
+                <text x="312" y="91" fill="#fff" font-size="10" text-anchor="end">100</text>
+            </svg>
+            <figcaption>Garis putus-putus menunjukkan titik pusat kurva agregasi yang digunakan sebagai skor.</figcaption>
+        </figure>
 
         @php
             $skaNow = strtolower($agregasi['status']);
@@ -191,10 +264,10 @@
     <div class="fz-sec-head">
         <div>
             <span class="fz-stage-badge">TAHAP 3</span>
-            <h2>Aturan Fuzzy Aktif (Basis R1–R54 Kualitas &amp; A1–A14 Kontrol)</h2>
+            <h2 id="pager-rules">Aturan Fuzzy Aktif (Basis R1–R54 Kualitas &amp; A1–A14 Kontrol)</h2>
             <p>Aturan dengan kekuatan penyulutan (&alpha;-predikat &gt; 0) pada siklus inferensi terakhir.</p>
         </div>
-        <span class="fz-count-pill">{{ count($aturanAktif) }} aturan menyulut</span>
+        <span class="fz-count-pill">{{ $aturanAktif->total() }} aturan menyulut</span>
     </div>
 
     <div class="table-wrap" style="margin-top:14px;">
@@ -225,6 +298,7 @@
             </tbody>
         </table>
     </div>
+    <x-pager :rows="$aturanAktif" label="Halaman aturan aktif" />
 </section>
 
 {{-- 5. PROTEKSI HARDWARE — SAFETY INTERLOCK AKTUATOR 12V DC (ATURAN A4, A5, A8, A10, A13) --}}
@@ -233,12 +307,14 @@
         <div>
             <span class="fz-stage-badge">PROTEKSI HARDWARE</span>
             <h2>Safety Interlock Aktuator 12V DC (Aturan A4, A5, A8, A10, A13)</h2>
-            <p>Batasan proteksi mekanis dan biologis yang dikunci pada firmware ESP32 &amp; server Laravel.</p>
+            <p>Aturan proteksi hasil evaluasi Laravel. Penerapan pada relay menunggu commissioning.</p>
         </div>
+        @if ($isTeknisi)
         <a href="{{ route('kontrol-aktuator', ['device' => $unitCode]) }}" class="fz-btn-outline-green">
             <i class="bi bi-sliders"></i>
             <span>Buka Kontrol Aktuator</span>
         </a>
+        @endif
     </div>
 
     <div class="fz-interlock-grid">
@@ -247,6 +323,7 @@
                 <div class="fz-il-top">
                     <span class="fz-il-code">{{ $il['kode'] }}</span>
                     <h4>{{ $il['judul'] }}</h4>
+                    @if ($eval['interlocks'][$il['kode']] ?? false)<strong>Aktif pada evaluasi</strong>@endif
                 </div>
                 <p class="fz-il-cond">{{ $il['kondisi'] }}</p>
                 <div class="fz-il-action">
@@ -258,4 +335,6 @@
     </div>
 </section>
 
+</details>
+@endif
 @endsection

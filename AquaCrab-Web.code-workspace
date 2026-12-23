@@ -1,0 +1,147 @@
+{
+  "folders": [
+    {
+      "name": "AquaCrab",
+      "path": "."
+    }
+  ],
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "AquaCrab 1 - Broker",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder:AquaCrab}\\scripts\\mqtt-elektro.ps1",
+          "-Mode",
+          "Broker",
+          "-IP",
+          "${input:ipLaptop}"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:AquaCrab}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true,
+          "showReuseMessage": false
+        }
+      },
+      {
+        "label": "AquaCrab 2 - Elektro",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder:AquaCrab}\\scripts\\mqtt-elektro.ps1",
+          "-Mode",
+          "Terima",
+          "-IP",
+          "${input:ipLaptop}"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:AquaCrab}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true,
+          "showReuseMessage": false
+        }
+      },
+      {
+        "label": "AquaCrab 2 - Suhu",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder:AquaCrab}\\scripts\\mqtt-elektro.ps1",
+          "-Mode",
+          "Suhu",
+          "-IP",
+          "${input:ipLaptop}"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:AquaCrab}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true,
+          "showReuseMessage": false
+        }
+      },
+      {
+        "label": "AquaCrab 3 - Web",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder:AquaCrab}\\scripts\\mqtt-elektro.ps1",
+          "-Mode",
+          "Web",
+          "-IP",
+          "${input:ipLaptop}"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:AquaCrab}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true,
+          "showReuseMessage": false
+        }
+      },
+      {
+        "label": "AquaCrab 4 - Sertifikat",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder:AquaCrab}\\scripts\\mqtt-elektro.ps1",
+          "-Mode",
+          "Sertifikat",
+          "-IP",
+          "${input:ipLaptop}",
+          "-Kode",
+          "${input:kodeAlat}"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:AquaCrab}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true,
+          "showReuseMessage": false
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "id": "ipLaptop",
+        "type": "promptString",
+        "description": "IPv4 Wi-Fi laptop saat ini (contoh 192.168.100.101). Gunakan IP yang sama untuk keempat tugas."
+      },
+      {
+        "id": "kodeAlat",
+        "type": "promptString",
+        "description": "Kode perangkat dari langkah Koneksi. Tempel hanya AQ- beserta 20 karakter setelahnya."
+      }
+    ]
+  }
+}
